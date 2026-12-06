@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Holst ESM Datenerfassung</title>
+<meta name="theme-color" content="#0b2236">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Holst ESM">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&display=swap">
+<style>
+/* VOICE: ruhiges Arbeitswerkzeug eines Energieberaters, klar und vertrauenswürdig, nichts Verspieltes.
+   IDEA: ein Aufmaßbogen auf dem Klemmbrett. Nummerierte Stationen, Pflichtfelder wie Ankreuzkästchen.
+   PICTURE: das Formular selbst; daneben die Live-Zahlen groß (Kosten, Heizlast, kWp).
+   COLOUR and TYPE: Holst-Marineblau #0b2236 dominant, Logo-Blau #0b63a9 als Träger, Blitz-Gelb #f2c230 nur für Pflicht-/Achtung-Marken. Montserrat wie im Logo.
+   LAYOUT: Tablet: Stationen links, Formular Mitte, Zahlen rechts. Phone: eine Spalte, Navigation unten. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6f9,#0d1620);--card:light-dark(#fff,#15212d);--ink:light-dark(#0b2236,#e6edf4);--mut:light-dark(#5a6b7d,#9bb0c4);
+--line:light-dark(#d8e0e8,#2a3a4a);--navy:#0b2236;--blue:light-dark(#0b63a9,#4aa3ec);--blue2:light-dark(#e7f1fa,#173049);
+--yel:#f2c230;--yel2:light-dark(#fff6d9,#3a3214);--red:light-dark(#b3261e,#ff8a80);--ok:light-dark(#1f7a4d,#6fd3a0);
+--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,h3,.brand{font-family:Montserrat,-apple-system,sans-serif;letter-spacing:-.01em;line-height:1.15;text-wrap:balance;margin:0}
+h1{font-size:clamp(24px,3.4vw,34px);font-weight:700}h2{font-size:22px;font-weight:700}h3{font-size:17px;font-weight:600}
+button,input,select,textarea{font:inherit;color:inherit}
+header.top{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--line);padding:calc(var(--sat) + 8px) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:14px}
+header.top img{height:42px;width:auto;border-radius:6px;background:#fdfdfd;padding:2px 6px}
+.who{flex:1;display:flex;flex-direction:column;line-height:1.2}.who b{font-family:Montserrat,sans-serif;font-size:16px}.who span{font-size:13px;color:var(--mut)}
+.status{font-size:13px;color:var(--mut);white-space:nowrap;display:flex;align-items:center;gap:6px}.dot{width:9px;height:9px;border-radius:50%;background:var(--ok)}.dot.off{background:var(--yel)}
+nav.tabs{display:flex;gap:4px;padding:6px 12px;background:var(--navy);overflow-x:auto}
+nav.tabs a{flex:none;color:#cfe0f0;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:600;font-size:15px;min-height:44px;display:flex;align-items:center}
+nav.tabs a.on{background:#fff;color:var(--navy)}.sml{display:none}
+main{padding:16px max(16px,env(safe-area-inset-right)) calc(96px + var(--sab)) max(16px,env(safe-area-inset-left));max-width:1400px;margin:0 auto}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;text-decoration:none}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}.btn.dark{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}.btn.warn{color:var(--red)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.chip:focus-within{outline:3px solid var(--yel);outline-offset:1px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.mut{color:var(--mut)}.small{font-size:13px}
+/* Erfassung */
+.wrap{display:grid;grid-template-columns:260px minmax(0,1fr) 300px;gap:18px;align-items:start}
+.rail{position:sticky;top:120px;max-height:calc(100vh - 140px);overflow:auto;display:flex;flex-direction:column;gap:2px}
+.rail button{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;text-align:left;border:0;background:none;padding:9px 10px;border-radius:10px;cursor:pointer;min-height:44px}
+.rail button.on{background:var(--card);box-shadow:0 0 0 1px var(--line)}
+.rail .no{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--blue2);color:var(--blue)}
+.rail .done .no{background:var(--ok);color:#fff}
+.rail .t{font-size:14px;font-weight:600;line-height:1.25}.rail .c{font-size:12px;color:var(--mut);white-space:nowrap}
+.ph{font-size:13px;font-weight:600;color:var(--blue)}
+.guide{background:var(--yel2);border:1px solid color-mix(in srgb,var(--yel) 55%,transparent);border-radius:12px;padding:12px 14px;margin:12px 0 18px;font-size:15px}
+.guide b{display:block;font-size:13px;margin-bottom:2px}
+.fld{padding:12px 0;border-top:1px solid var(--line)}.fld:first-of-type{border-top:0}
+.fld>label,.fld>.lab{display:block;font-weight:600;margin-bottom:6px}
+.req>label::after,.req>.lab::after{content:" *";color:#c99400}
+.miss>label,.miss>.lab{color:var(--red)}
+input[type=text],input[type=number],input[type=date],input[type=datetime-local],input:not([type]),select,textarea{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px}
+textarea{min-height:84px;resize:vertical}
+.unit{display:flex;align-items:center;gap:8px}.unit span{color:var(--mut);white-space:nowrap;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative;display:inline-flex}.chip input{position:absolute;opacity:0;inset:0}
+.chip span{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--card);cursor:pointer;font-size:15px}
+.chip input:checked+span{background:var(--blue);border-color:var(--blue);color:#fff}
+.check{display:flex;gap:12px;align-items:flex-start;font-weight:600;cursor:pointer}.check input{width:26px;height:26px;flex:none;margin-top:1px;accent-color:var(--blue)}
+table.rows{width:100%;border-collapse:collapse}table.rows th{font-size:12px;color:var(--mut);text-align:left;font-weight:600;padding:0 4px 4px}
+table.rows td{padding:3px}table.rows input,table.rows select{min-height:42px;padding:8px}
+.photos{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ph-th{position:relative;width:92px;height:92px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--bg)}
+.ph-th img{width:100%;height:100%;object-fit:cover}.ph-th button{position:absolute;top:3px;right:3px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:16px;cursor:pointer}
+.addph{width:92px;height:92px;border:2px dashed var(--line);border-radius:10px;display:grid;place-items:center;text-align:center;font-size:13px;color:var(--mut);cursor:pointer;position:relative}
+.addph input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.sig{border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:none;width:100%;height:160px;display:block}
+.live{background:var(--navy);color:#fff;border-radius:14px;padding:18px;margin-top:8px}
+.live .big{font-family:Montserrat,sans-serif;font-size:clamp(30px,5vw,44px);font-weight:700;line-height:1.05}
+.live .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.live .grid3 div{background:rgba(255,255,255,.08);border-radius:10px;padding:10px}.live .grid3 b{display:block;font-size:20px;white-space:nowrap}
+.live .lbl{font-size:13px;color:#b9cde0}
+.side{position:sticky;top:120px;display:flex;flex-direction:column;gap:10px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .v{font-family:Montserrat,sans-serif;font-size:24px;font-weight:700;white-space:nowrap}.kpi .l{font-size:13px;color:var(--mut)}
+.prog{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.prog i{display:block;height:100%;background:var(--ok)}
+.navbtns{display:flex;justify-content:space-between;gap:10px;margin-top:18px}
+/* Listen & Tabellen */
+.list{display:grid;gap:10px}
+.item{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;cursor:pointer}
+.item b{font-family:Montserrat,sans-serif}
+table.t{width:100%;border-collapse:collapse;font-size:15px}table.t th,table.t td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.t td.n,table.t th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut);margin-top:6px}.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.note{font-size:13px;color:var(--mut)}
+.warnbox{background:var(--yel2);border-radius:10px;padding:10px 12px;font-size:14px;margin:8px 0}
+.okbox{background:color-mix(in srgb,var(--ok) 14%,transparent);border-radius:10px;padding:10px 12px;font-size:14px}
+.missing li{margin:3px 0}
+.toast{position:fixed;left:50%;bottom:calc(24px + var(--sab));transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 18px;border-radius:12px;z-index:99;font-weight:600;max-width:90vw;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+dialog{border:0;border-radius:16px;padding:20px;max-width:min(520px,92vw);background:var(--card);color:var(--ink)}dialog::backdrop{background:rgba(5,15,25,.5)}
+@media(max-width:1099px){.wrap{grid-template-columns:230px minmax(0,1fr)}.side{display:none}}
+@media(min-width:1100px) and (max-width:1300px){.wrap{grid-template-columns:210px minmax(0,1fr) 230px}}
+@media(max-width:760px){
+ .wrap{grid-template-columns:minmax(0,1fr)}.rail{position:static;max-height:none;flex-direction:row;overflow-x:auto;gap:6px}
+ .rail button{grid-template-columns:26px auto;flex:none}.rail .c{display:none}
+ .grid2,.kpis{grid-template-columns:minmax(0,1fr)}.live .grid3{grid-template-columns:minmax(0,1fr)}
+ header.top img{height:34px}.who span{display:none}
+ nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:30;padding:6px 6px calc(6px + var(--sab));justify-content:space-around}
+ nav.tabs a{padding:8px 7px;font-size:13.5px}.lgl{display:none}.sml{display:inline}
+ table.rows thead{display:none}table.rows tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:6px 0;border-bottom:1px solid var(--line)}
+}
+@media(prefers-reduced-motion:no-preference){.sec-in{animation:fi .22s ease-out}@keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}}
+</style>
+</head>
+<body>
+<header class="top">
+  <img src="logo.jpg" alt="Holst ESM Energiesystem Makler">
+  <div class="who"><b id="hdrName">Datenerfassung</b><span id="hdrSub">Vor-Ort-Aufnahme Heizung, PV und Speicher</span></div>
+  <div class="status"><span class="dot" id="netDot"></span><span id="saveState">Bereit</span></div>
+</header>
+<nav class="tabs" id="tabs">
+  <a href="#kunden" data-v="kunden">Kunden</a>
+  <a href="#erfassung" data-v="erfassung">Erfassung</a>
+  <a href="#auswertung" data-v="auswertung">Auswertung</a>
+  <a href="#export" data-v="export">Export</a>
+  <a href="#einstellungen" data-v="einstellungen"><span class="lgl">Einstellungen</span><span class="sml">Optionen</span></a>
+</nav>
+<main id="main"><p class="mut">App wird geladen …</p></main>
+<dialog id="dlg"></dialog>
+<script src="schema.js"></script>
+<script src="calc.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="pdf.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
