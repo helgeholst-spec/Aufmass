@@ -175,7 +175,7 @@
           const rows = (d[f.k] || []).filter(r => r && f.c.some((c, ci) => (ci > 0 || f.c.length === 1 || f.k === 'zaehler' || f.k === 'dachflaechen' || f.k === 'einwaende' || f.k === 'grossverbr' || f.k === 'heizkoerper') && String(r[c.k] ?? '').trim()));
           if (!rows.length) { kv(f.l, ''); return; }
           need(10); font(9, 'normal', GREY); doc.text(wrap(f.l, CW, 9), M, y + 3.3); y += 5.5;
-          table(f.c.map(c => c.l), rows.map(r => f.c.map(c => String(r[c.k] ?? ''))), f.c.map(() => 1));
+          table(f.c.map(c => c.l), rows.map(r => f.c.map(c => String(r[c.k] ?? '').split('\n').filter(l => !(f.einw && /^→/.test(l))).join('\n'))), f.einw ? [1.3, 3.6, 0.6] : f.c.map(() => 1));
           return;
         }
         if (f.t === 'sig') { const v = d[f.k]; need(30); font(9, 'normal', GREY); doc.text(T(f.l), M, y + 3.3); if (v) doc.addImage(v, 'PNG', M + LW, y, 70, 22); else { font(9.5, 'normal', f.req ? RED : GREY); doc.text(f.req ? 'fehlt' : '-', M + LW, y + 3.3); } y += 26; return; }
@@ -208,6 +208,21 @@
         kv('Abschlussfragen', C.abschluss.join('  '));
         y += 3;
       });
+    }
+    // Einwand-Spickzettel (Blanko)
+    if (blank && window.EINW) {
+      page();
+      font(15, 'bold'); doc.text(T('Einwände: Antworten und Gegenfragen'), M, y + 5); y += 9;
+      font(8.8, 'normal', GREY); const il = wrap('Erst emotional anerkennen („Ich verstehe gut, dass Ihnen das wichtig ist …“), dann sachlich. Rot: kurz, eine Zahl, Entscheidungsfrage. Gelb: Geschichte, Referenz. Grün: Sorge ernst nehmen, Sicherheit, kein Druck. Blau: Daten belegen, Unterlagen schriftlich zusagen.', CW, 8.8); doc.text(il, M, y + 3); y += il.length * 3.9 + 4;
+      EINW.L.forEach(it => {
+        const pts = EINW.text(it, {}, null, set, null).split('\n');
+        const ls = pts.map(p => wrap(p, CW - 6, 8.6));
+        const h = 5 + ls.reduce((a, l) => a + l.length * 3.7, 0) + 2.5; need(h);
+        font(9.5, 'bold', BLUE); doc.text(T(it.e), M, y + 3.5); y += 5;
+        ls.forEach((l, i) => { const q = pts[i].startsWith('?'); font(8.6, q ? 'bold' : 'normal'); doc.text(l, M + 3, y + 3); y += l.length * 3.7; });
+        y += 2.5;
+      });
+      need(30); font(9.5, 'bold', BLUE); doc.text(T('Sonstige / neue Einwände'), M, y + 3.5); y += 6; lines(5, '');
     }
     // Rechenblatt (Blanko)
     if (blank) {

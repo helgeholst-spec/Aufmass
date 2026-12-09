@@ -354,7 +354,7 @@
       id: 'abschluss', t: 'Einwände & nächste Schritte', ph: 'Phase 5 · Abschluss (ca. 10 %)',
       guide: 'Einwand zuerst emotional anerkennen („Ich verstehe gut, dass Ihnen das wichtig ist …“), dann sachlich. Immer mit festem nächstem Termin gehen.',
       f: [
-        { k: 'einwaende', l: 'Einwände und Antworten', t: 'rows', min: 2, c: [{ k: 'e', l: 'Einwand', t: 'text' }, { k: 'a', l: 'Antwort / Status', t: 'text' }] },
+        { k: 'einwaende', l: 'Einwände und Antworten', t: 'rows', einw: 1, min: 1, c: [{ k: 'e', l: 'Einwand', t: 'text' }, { k: 'a', l: 'Antwort / Gegenfrage', t: 'text' }, { k: 'st', l: 'Status', t: 'sel', o: ['geklärt', 'offen'] }] },
         { k: 'bed5', l: 'Was brauchen Sie noch, um eine Entscheidung treffen zu können?', t: 'ta', lt: { rot: 'Was brauchen Sie noch von mir, um das heute entscheiden zu können?', blau: 'Welche Informationen benötigen Sie noch, um eine fundierte Entscheidung treffen zu können?', gruen: 'Was würde Ihnen helfen, am Ende mit einem wirklich guten Gefühl Ja zu sagen?', gelb: 'Was müsste heute passieren, damit Sie sagen: Das will ich jetzt angehen?' } },
         { k: 'abschlussfrage', l: 'Abschlussfrage gestellt, Reaktion des Kunden', t: 'ta' },
         { k: 'naechster_schritt', l: 'Nächster Schritt', t: 'sel', req: 1, o: ['Angebotsbesprechung', 'Technischer Vor-Ort-Termin', 'Auftrag erteilt', 'Bedenkzeit', 'Kein Interesse'] },
@@ -362,8 +362,8 @@
         { k: 'unterlagen', l: 'Unterlagen, die der Kunde nachreicht', t: 'multi', o: ['Ausweis Vorder- und Rückseite', 'Grundbuchauszug', 'Meldebescheinigung', 'Einkommensteuerbescheide (2 Jahre, ggf. Partner)', 'Vollmacht Netzanmeldung', 'Bauplan / Grundriss', 'Strom- und Heizkostenabrechnungen', 'Schornsteinfeger-Protokoll', 'Energieausweis'] },
         { wp: 1, k: 'kfw_konto', l: 'KfW-Konto gemeinsam angelegt?', t: 'yn', show: d => d.wp_geplant !== 'Nein' },
         { k: 'fb_note', l: 'Wie bewerten Sie den heutigen Termin? (1–10)', t: 'sel', o: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'] },
+        { k: 'fb_fehlte', l: 'Was fehlt Ihnen für eine 10?', t: 'ta', show: d => d.fb_note !== '10', hint: 'Hier kommen oft die versteckten Einwände. Nachfragen und oben als Einwand erfassen.' },
         { k: 'fb_highlight', l: 'Was war heute Ihr Highlight?', t: 'ta' },
-        { k: 'fb_fehlte', l: 'Was fehlte zur 10?', t: 'ta', show: d => d.fb_note && +d.fb_note < 10 },
         { k: 'empfehlung', l: 'Würden Sie uns weiterempfehlen? Kennen Sie jemanden mit ähnlicher Situation?', t: 'ta' },
         { k: 'bemerkungen', l: 'Bemerkungen', t: 'ta' },
         { k: 'ok_angaben', l: 'Angaben nach bestem Wissen vollständig und richtig', t: 'check', req: 1 },

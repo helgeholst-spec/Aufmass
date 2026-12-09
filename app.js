@@ -97,6 +97,32 @@ function secCount(i) { const s = SCHEMA[i]; const req = s.f.filter(f => isReq(f)
 
 /* ---------- Rendering: Felder ---------- */
 function unitOf(f) { return typeof f.u === 'function' ? f.u(D()) : f.u || ''; }
+/* ---------- Einwände ---------- */
+const EIG = () => SET.einw || (SET.einw = []);
+const einwList = () => EINW.list(D(), EIG());
+function einwHTML(f, v) {
+  const rows = v && v.length ? v : [{}];
+  const lst = einwList();
+  const grp = (t, a) => a.length ? `<optgroup label="${t}">${a.map(x => `<option value="${x.id}">${esc(x.e)}</option>`).join('')}</optgroup>` : '';
+  const opts = grp('Allgemein', lst.filter(x => !x.pv && !x.wp && !x.eigen)) + grp('Wärmepumpe', lst.filter(x => x.wp)) + grp('Photovoltaik', lst.filter(x => x.pv)) + grp('Eigene Sammlung', lst.filter(x => x.eigen));
+  return `<div class="einwl">${rows.map((r, i) => {
+    const sel = `<select data-einw="${f.k}" data-i="${i}" aria-label="Einwand auswählen"><option value="">Einwand wählen …</option>${opts.replace(`value="${r.id}"`, `value="${r.id}" selected`)}<option value="sonst" ${r.id === 'sonst' ? 'selected' : ''}>Sonstige (neuer Einwand)</option></select>`;
+    const known = r.id === 'sonst' && r.e && EIG().some(x => x.e.trim().toLowerCase() === r.e.trim().toLowerCase());
+    return `<div class="einw${r.st === 'offen' ? ' offen' : r.st === 'geklärt' ? ' ok' : ''}">
+      <div class="einwtop">${sel}<select data-row="${f.k}" data-i="${i}" data-c="st" aria-label="Status"><option value="">Status</option>${['geklärt', 'offen'].map(o => `<option ${r.st === o ? 'selected' : ''}>${o}</option>`).join('')}</select><button class="btn sm" data-delrow="${f.k}" data-i="${i}" aria-label="Einwand löschen">×</button></div>
+      ${r.id === 'sonst' ? `<input type="text" data-row="${f.k}" data-i="${i}" data-c="e" value="${esc(r.e)}" placeholder="Neuer Einwand als Stichwort" aria-label="Neuer Einwand">` : (!r.id && r.e ? `<input type="text" data-row="${f.k}" data-i="${i}" data-c="e" value="${esc(r.e)}" aria-label="Einwand">` : '')}
+      <textarea data-row="${f.k}" data-i="${i}" data-c="a" rows="${Math.min(9, Math.max(3, String(r.a || '').split('\n').length + 1))}" placeholder="Antwort und Gegenfrage als Stichpunkte" aria-label="Antwort">${esc(r.a)}</textarea>
+      ${r.id === 'sonst' ? `<div class="row small">${known ? '<span class="mut">Ist bereits in Ihrer Einwand-Sammlung.</span>' : `<button class="btn sm" data-einwsave="${f.k}" data-i="${i}">In Einwand-Sammlung übernehmen</button><span class="mut">Steht danach bei allen Kunden im Menü.</span>`}</div>` : ''}
+    </div>`; }).join('')}</div><button class="btn sm" data-addrow="${f.k}">+ Einwand</button>`;
+}
+function einwPick(k, i, id) {
+  const a = D()[k] = D()[k] || []; const r = a[i] = a[i] || {};
+  const untouched = !String(r.a || '').trim() || r.a === r.auto;
+  r.id = id;
+  if (id === 'sonst') { if (r.auto && r.a === r.auto) r.a = ''; r.e = ''; r.auto = ''; }
+  else if (id) { recalc(); const it = einwList().find(x => x.id === id); r.e = it ? it.e : ''; const t = it ? EINW.text(it, D(), RES, SET, TY()) : ''; if (untouched) r.a = t; r.auto = t; }
+  rerenderField(k); afterChange(k);
+}
 function fieldHTML(f) {
   const d = D(), v = d[f.k], id = 'f_' + f.k;
   if (f.t === 'live') return `<div class="live" id="live_${f.id}"></div>`;
@@ -117,6 +143,7 @@ function fieldHTML(f) {
     case 'multi': inner = `<div class="chips">${f.o.map(o => `<label class="chip"><input type="checkbox" data-multi="${f.k}" value="${esc(o)}" ${(v || []).includes(o) ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>`; break;
     case 'check': return `<div class="${cls}" data-fk="${f.k}"><label class="check"><input type="checkbox" data-k="${f.k}" ${v ? 'checked' : ''}> <span>${esc(L)}${isReq(f) ? ' *' : ''}</span></label></div>`;
     case 'rows': {
+      if (f.einw) { inner = einwHTML(f, v); break; }
       const unit = f.unit ? f.unit(d) : '';
       const rows = v && v.length ? v : [{}];
       inner = `<div class="scroll"><table class="rows"><thead><tr>${f.c.map(c => `<th>${esc(c.l === 'Menge' && unit ? 'Menge (' + unit + ')' : c.l)}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map((r, i) => `<tr>${f.c.map(c => `<td>${c.t === 'sel' ? `<select data-row="${f.k}" data-i="${i}" data-c="${c.k}" aria-label="${esc(c.l)}"><option value=""></option>${c.o.map(o => `<option ${r[c.k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select>` : `<input type="text" ${c.t === 'num' ? 'inputmode="decimal"' : ''} data-row="${f.k}" data-i="${i}" data-c="${c.k}" value="${esc(r[c.k])}" placeholder="${esc(c.l)}" aria-label="${esc(c.l)}">`}</td>`).join('')}<td><button class="btn sm" data-delrow="${f.k}" data-i="${i}" aria-label="Zeile löschen">×</button></td></tr>`).join('')}</tbody></table></div><button class="btn sm" data-addrow="${f.k}">+ Zeile</button>`;
@@ -129,12 +156,13 @@ function fieldHTML(f) {
     }
     case 'sig': inner = `<canvas class="sig" data-sig="${f.k}"></canvas><div class="row" style="margin-top:6px"><button class="btn sm" data-sigclr="${f.k}">Löschen</button>${v ? '<span class="small mut">Unterschrift gespeichert</span>' : ''}</div>`; break;
   }
-  return `<div class="${cls}" data-fk="${f.k}"><label for="${id}">${esc(L)}${(f.t === 'num') ? '' : (u && f.t !== 'rows' ? ` (${esc(u)})` : '')}</label>${inner}</div>`;
+  return `<div class="${cls}" data-fk="${f.k}"><label for="${id}">${esc(L)}${(f.t === 'num') ? '' : (u && f.t !== 'rows' ? ` (${esc(u)})` : '')}</label>${inner}${f.hint ? `<p class="note">${esc(f.hint)}</p>` : ''}</div>`;
 }
 
 const urlCache = new Map();
 function photoURL(p) { if (!urlCache.has(p.id)) urlCache.set(p.id, URL.createObjectURL(p.blob)); return urlCache.get(p.id); }
-function hydratePhotos(root) { $$('img[data-pid]', root).forEach(img => { const p = PHOTOS.find(x => x.id === img.dataset.pid); if (p) img.src = photoURL(p); }); }
+const grow = t => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; };
+function hydratePhotos(root) { $$('img[data-pid]', root).forEach(img => { const p = PHOTOS.find(x => x.id === img.dataset.pid); if (p) img.src = photoURL(p); }); $$('.einw textarea', root).forEach(grow); }
 
 /* ---------- Ansicht: Erfassung ---------- */
 function renderErfassung() {
@@ -240,6 +268,8 @@ function shrink(file, max = 1600, q = 0.72) {
 /* ---------- Ereignisse ---------- */
 document.addEventListener('input', e => {
   const t = e.target;
+  if (t.tagName === 'TEXTAREA' && t.closest('.einw')) grow(t);
+  if (t.dataset.einwedit) { const x = EIG()[+t.dataset.einwedit]; if (x) { x[t.dataset.c] = t.value; saveSet(); } return; }
   if (!REC) return;
   if (t.dataset.k && t.type !== 'radio' && t.type !== 'checkbox') { D()[t.dataset.k] = t.value; afterChange(t.dataset.k); }
   else if (t.dataset.row) { const a = D()[t.dataset.row] = D()[t.dataset.row] || []; a[+t.dataset.i] = a[+t.dataset.i] || {}; a[+t.dataset.i][t.dataset.c] = t.value; afterChange(t.dataset.row); }
@@ -252,6 +282,8 @@ document.addEventListener('change', async e => {
   if (t.type === 'radio' && t.dataset.k) { D()[t.dataset.k] = t.value; afterChange(t.dataset.k, true); }
   else if (t.type === 'checkbox' && t.dataset.k) { D()[t.dataset.k] = t.checked; afterChange(t.dataset.k, true); }
   else if (t.dataset.multi) { const k = t.dataset.multi; D()[k] = $$(`input[data-multi="${k}"]:checked`).map(x => x.value); afterChange(k, true); }
+  else if (t.dataset.einw) einwPick(t.dataset.einw, +t.dataset.i, t.value);
+  else if (t.tagName === 'SELECT' && t.dataset.row && FIELDS[t.dataset.row].einw) { const a = D()[t.dataset.row] = D()[t.dataset.row] || []; (a[+t.dataset.i] = a[+t.dataset.i] || {})[t.dataset.c] = t.value; afterChange(t.dataset.row); const el = t.closest('.einw'); if (el) { el.classList.toggle('offen', t.value === 'offen'); el.classList.toggle('ok', t.value === 'geklärt'); } }
   else if (t.tagName === 'SELECT' && (t.dataset.k || t.dataset.row)) afterChange(t.dataset.k || t.dataset.row, true);
   else if (t.dataset.photo) {
     const k = t.dataset.photo, files = [...t.files]; t.value = '';
@@ -282,6 +314,9 @@ document.addEventListener('click', async e => {
   if (ds.go) { e.preventDefault(); const ord = ORD(), np = ord.indexOf(SEC) + +ds.go; if (np >= ord.length) { location.hash = 'auswertung'; return; } if (np >= 0) { SEC = ord[np]; renderErfassung(); scrollTo(0, 0); } return; }
   if (ds.addrow) { e.preventDefault(); (D()[ds.addrow] = D()[ds.addrow] || []).push({}); rerenderField(ds.addrow); scheduleSave(); return; }
   if (ds.delrow) { e.preventDefault(); const a = D()[ds.delrow] || []; a.splice(+ds.i, 1); if (!a.length) a.push({}); rerenderField(ds.delrow); afterChange(ds.delrow); return; }
+  if (ds.einwsave) { e.preventDefault(); const r = (D()[ds.einwsave] || [])[+ds.i]; if (!r || !String(r.e || '').trim()) { toast('Bitte zuerst den Einwand als Stichwort eintragen.'); return; } EIG().push({ e: r.e.trim(), a: String(r.a || '').split('\n').filter(l => !/^→/.test(l)).join('\n').trim() }); saveSet(); rerenderField(ds.einwsave); toast('In die Einwand-Sammlung übernommen'); return; }
+  if (ds.einwdel !== undefined) { e.preventDefault(); if (!await ask('Einwand aus der Sammlung löschen?', EIG()[+ds.einwdel].e, 'Löschen')) return; EIG().splice(+ds.einwdel, 1); saveSet(); renderSettings(); return; }
+  if (ds.einwadd !== undefined) { e.preventDefault(); const r = SONST[+ds.einwadd]; if (r) { EIG().push({ e: r.e, a: r.a }); saveSet(); renderSettings(); toast('Übernommen'); } return; }
   if (ds.delph) { e.preventDefault(); const p = PHOTOS.find(x => x.id === ds.delph); if (!p) return; if (!await ask('Foto löschen?', 'Das Foto wird von diesem Gerät entfernt.', 'Löschen')) return; await DB.delPhoto(p.id); PHOTOS = PHOTOS.filter(x => x !== p); rerenderField(p.field); refreshLive(); scheduleSave(); return; }
   if (ds.sigclr) { e.preventDefault(); delete D()[ds.sigclr]; rerenderField(ds.sigclr); initSigs(); scheduleSave(); refreshLive(); return; }
   if (ds.open) { await openRec(ds.open); location.hash = 'erfassung'; return; }
@@ -298,9 +333,11 @@ async function act(a, b) {
   if (a === 'csvall') return exportCSV(true);
   if (a === 'json') return exportJSON(b.dataset.ph === '1');
   if (a === 'import') return $('#impFile').click();
+  if (a === 'einwexp') return saveFile(`ESM_Einwand-Sammlung_${todayISO()}.json`, JSON.stringify({ format: 'holst-esm-einwaende', einwaende: EIG() }, null, 1), 'application/json');
+  if (a === 'einwimp') return $('#einwFile').click();
   if (a === 'wetter') return wetter();
   if (a === 'copyjson') { try { await navigator.clipboard.writeText(JSON.stringify(jsonOf(false), null, 1)); toast('JSON in die Zwischenablage kopiert'); } catch (e) { toast('Kopieren nicht erlaubt'); } }
-  if (a === 'resetset') { SET = Object.assign({}, CALC.DEF, { berater: SET.berater }); saveSet(); renderSettings(); toast('Standardwerte wiederhergestellt'); }
+  if (a === 'resetset') { SET = Object.assign({}, CALC.DEF, { berater: SET.berater, omKey: SET.omKey, einw: SET.einw }); saveSet(); renderSettings(); toast('Standardwerte wiederhergestellt'); }
 }
 
 function ask(title, text, okLabel) {
@@ -586,8 +623,21 @@ function renderSettings() {
    ${F('vbh', 'Vollbenutzungsstunden Heizung', 'h')}${F('wwProPerson', 'Warmwasser-Nutzwärme je Person', 'kWh/a')}${F('jazWW', 'Arbeitszahl Warmwasser', '')}${F('evKwh100', 'E-Auto-Verbrauch', 'kWh/100 km')}
    ${F('modulB', 'Modulbreite', 'm')}${F('modulH', 'Modullänge', 'm')}${F('randM', 'Randabstand je Dachfläche', 'm')}
    <div class="fld"><label for="s_omKey">Open-Meteo API-Key (optional)</label><input id="s_omKey" data-set="omKey" type="text" value="${esc(SET.omKey)}"><p class="note">Die freie Open-Meteo-Schnittstelle ist für nicht-kommerzielle Nutzung gedacht. Mit eigenem Key (kommerzielles Abo) wird automatisch der Kunden-Server verwendet.</p></div>
-   <button class="btn" data-act="resetset">Standardwerte wiederherstellen</button></section></div>`;
+   <button class="btn" data-act="resetset">Standardwerte wiederherstellen</button></section></div>
+  <section class="card" style="margin-top:14px"><h2>Einwand-Sammlung</h2><p class="note">Eigene Einwände mit Antwort erscheinen bei jedem Kunden im Einwand-Menü unter „Eigene Sammlung“. Gespeichert auf diesem Gerät, per Export auf iPhone und iPad übertragbar.</p>
+   <div id="eigList">${EIG().map((x, i) => `<div class="einw"><div class="einwtop"><input type="text" data-einwedit="${i}" data-c="e" value="${esc(x.e)}" aria-label="Einwand"><button class="btn sm" data-einwdel="${i}" aria-label="Löschen">×</button></div><textarea data-einwedit="${i}" data-c="a" rows="3" aria-label="Antwort">${esc(x.a)}</textarea></div>`).join('') || '<p class="mut">Noch keine eigenen Einwände.</p>'}</div>
+   <div id="sonstList"></div>
+   <div class="row" style="margin-top:10px"><button class="btn sm" data-act="einwexp">Sammlung exportieren</button><button class="btn sm" data-act="einwimp">Sammlung importieren</button><input type="file" id="einwFile" accept="application/json,.json" hidden></div></section>`;
+  $$('.einw textarea').forEach(grow);
+  $('#einwFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const o = JSON.parse(await f.text()); const a = (o.einwaende || o).filter(x => x && x.e); let n = 0; a.forEach(x => { if (!EIG().some(y => y.e.trim().toLowerCase() === String(x.e).trim().toLowerCase())) { EIG().push({ e: String(x.e), a: String(x.a || '') }); n++; } }); saveSet(); renderSettings(); toast(n + ' Einwände übernommen'); } catch (err) { toast('Datei nicht lesbar: ' + err.message); } };
+  // Sonstige-Einwände aus allen Kundenterminen, die noch nicht in der Sammlung sind
+  DB.all().then(all => {
+    const seen = new Set(EIG().map(x => x.e.trim().toLowerCase())); SONST = [];
+    all.forEach(r => (r.data.einwaende || []).forEach(x => { const k = String(x && x.e || '').trim().toLowerCase(); if (x && x.id === 'sonst' && k && !seen.has(k)) { seen.add(k); SONST.push({ e: x.e.trim(), a: String(x.a || '').split('\n').filter(l => !/^→/.test(l)).join('\n').trim(), wer: [r.data.vorname, r.data.nachname].filter(Boolean).join(' ') }); } }));
+    const el = $('#sonstList'); if (el && SONST.length) el.innerHTML = `<h3 style="margin-top:12px">Neue Einwände aus Kundenterminen</h3>${SONST.map((x, i) => `<div class="item"><div><b>${esc(x.e)}</b> <span class="small mut">${esc(x.wer)}</span><div class="small" style="white-space:pre-line">${esc(x.a) || '<i>ohne Antwort</i>'}</div></div><button class="btn sm" data-einwadd="${i}">Übernehmen</button></div>`).join('')}`;
+  });
 }
+let SONST = [];
 
 /* ---------- Routing ---------- */
 async function route() {

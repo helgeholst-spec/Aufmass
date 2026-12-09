@@ -111,6 +111,8 @@ table.t td.n,table.t th.n{text-align:right;white-space:nowrap;font-variant-numer
 .tbadge{display:inline-block;vertical-align:middle;font:600 12px/1 -apple-system,sans-serif;color:#fff;padding:5px 9px;border-radius:12px;background:var(--c1);box-shadow:inset -8px 0 0 var(--c2);padding-right:15px;text-shadow:0 1px 1px rgba(0,0,0,.3);white-space:nowrap}
 .ttip{border:1px solid var(--line);border-left:6px solid var(--c1);border-radius:12px;padding:12px 14px;margin:0 0 18px;font-size:15px;background:var(--card)}
 .ttip>b{display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:4px}
+.einwl{display:flex;flex-direction:column;gap:10px;margin-bottom:8px}.einw{border:1px solid var(--line);border-left:5px solid #9aa5b1;border-radius:10px;padding:10px;background:#fff;display:flex;flex-direction:column;gap:8px}.einw.offen{border-left-color:#e0a800}.einw.ok{border-left-color:#2e7d32}.einwtop{display:flex;gap:8px;align-items:center}.einwtop select:first-child,.einwtop input{flex:1;min-width:0}.einwtop select:nth-child(2){width:auto;flex:0 0 110px}.einw textarea{font-size:15px;line-height:1.45}.einw .row{gap:8px;align-items:center;flex-wrap:wrap}
+@media(max-width:600px){.einwtop{flex-wrap:wrap}.einwtop select:first-child{flex:1 1 100%}.einwtop select:nth-child(2){flex:1 1 auto}}
 .tbars{display:grid;gap:6px;margin-top:12px}.tbars div{display:grid;grid-template-columns:52px 1fr 34px;gap:8px;align-items:center;font-size:14px}
 .tbars i{display:block;height:10px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden}.tbars i b{display:block;height:100%}.tbars em{font-style:normal;text-align:right}
 .toast{position:fixed;left:50%;bottom:calc(24px + var(--sab));transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 18px;border-radius:12px;z-index:99;font-weight:600;max-width:90vw;box-shadow:0 6px 24px rgba(0,0,0,.25)}
@@ -147,6 +149,7 @@ dialog{border:0;border-radius:16px;padding:20px;max-width:min(520px,92vw);backgr
 <dialog id="dlg"></dialog>
 <script src="schema.js"></script>
 <script src="typ.js"></script>
+<script src="einwand.js"></script>
 <script src="calc.js"></script>
 <script src="vendor/jspdf.umd.min.js"></script>
 <script src="pdf.js"></script>
