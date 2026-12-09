@@ -59,10 +59,9 @@
     return '';
   }
   function text(item, d, R, S, typ) {
-    if (item.eigen) return [item.raw, typ && typ.prim ? `→ ${TYP.C[typ.prim].n}: ${T[typ.prim]}` : ''].filter(Boolean).join('\n');
+    if (item.eigen) return item.raw;
     const pts = (item.a || []).map(x => /^\{(\w+)\}$/.test(x) ? fill(x.slice(1, -1), R, d, S || {}) : x).filter(Boolean).map(x => '• ' + x);
     if (item.q) pts.push('? ' + item.q);
-    if (typ && typ.prim) pts.push(`→ ${TYP.C[typ.prim].n}: ${T[typ.prim]}`);
     return pts.join('\n');
   }
   // Liste für das Dropdown, gefiltert nach Projektart, plus eigene Einwände aus den Einstellungen

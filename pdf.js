@@ -96,7 +96,7 @@
         case 'rows': {
           const nrow = { heizkoerper: 14, dachflaechen: 4, zaehler: 3, grossverbr: 3, einwaende: 4, strom_jahre: 4, heiz_jahre: 4 }[f.k] || 3;
           need(10); font(9, 'bold'); doc.text(wrap(lab, CW, 9), M, y + 3.3); y += 6;
-          const cols = f.c.map(c => c.l === 'Menge' ? 'Menge (Einheit)' : c.l + (c.o ? ' (' + c.o.join('/') + ')' : ''));
+          const cols = f.c.map(c => c.l === 'Menge' ? 'Menge (Einheit)' : c.l + (c.o && c.o.length <= 4 ? ' (' + c.o.join('/') + ')' : ''));
           table(cols, Array.from({ length: nrow }, () => f.c.map(() => '')), f.c.map(c => c.k === 'mass' || c.k === 'e' || c.k === 'a' || c.k === 'nr' ? 3 : c.o ? 2.2 : 1.5), { rh: 7.5 });
           break;
         }
@@ -114,7 +114,7 @@
     };
     const valueOf = f => {
       const v = d[f.k];
-      if (f.t === 'multi') return (v || []).join(', ');
+      if (f.t === 'multi') return [].concat(v || []).join(', ');
       if (f.t === 'check') return v ? 'Ja' : 'Nein';
       if (f.t === 'date' && v) return new Date(v + 'T12:00').toLocaleDateString('de-DE');
       if (f.t === 'dt' && v) return new Date(v).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });

@@ -83,7 +83,7 @@ function isFilled(f, d) {
   const v = d[f.k];
   if (f.t === 'photo') return PHOTOS.some(p => p.field === f.k);
   if (f.t === 'rows') return (v || []).some(r => r && f.c.some((c, i) => i > 0 ? String(r[c.k] ?? '').trim() : false) || (r && f.c.length === 1 && String(r[f.c[0].k] ?? '').trim()));
-  if (f.t === 'multi') return Array.isArray(v) && v.length > 0;
+  if (f.t === 'multi') return Array.isArray(v) ? v.length > 0 : !!v;
   if (f.t === 'check') return !!v;
   if (f.t === 'sig') return !!v;
   return v !== undefined && v !== null && String(v).trim() !== '';
@@ -111,6 +111,7 @@ function einwHTML(f, v) {
     return `<div class="einw${r.st === 'offen' ? ' offen' : r.st === 'geklärt' ? ' ok' : ''}">
       <div class="einwtop">${sel}<select data-row="${f.k}" data-i="${i}" data-c="st" aria-label="Status"><option value="">Status</option>${['geklärt', 'offen'].map(o => `<option ${r.st === o ? 'selected' : ''}>${o}</option>`).join('')}</select><button class="btn sm" data-delrow="${f.k}" data-i="${i}" aria-label="Einwand löschen">×</button></div>
       ${r.id === 'sonst' ? `<input type="text" data-row="${f.k}" data-i="${i}" data-c="e" value="${esc(r.e)}" placeholder="Neuer Einwand als Stichwort" aria-label="Neuer Einwand">` : (!r.id && r.e ? `<input type="text" data-row="${f.k}" data-i="${i}" data-c="e" value="${esc(r.e)}" aria-label="Einwand">` : '')}
+      ${r.id && TY().prim ? `<div class="etip" style="--c1:${TYP.C[TY().prim].hex}"><b>${esc(TYP.C[TY().prim].n)}:</b> ${esc(EINW.T[TY().prim])}</div>` : ''}
       <textarea data-row="${f.k}" data-i="${i}" data-c="a" rows="${Math.min(9, Math.max(3, String(r.a || '').split('\n').length + 1))}" placeholder="Antwort und Gegenfrage als Stichpunkte" aria-label="Antwort">${esc(r.a)}</textarea>
       ${r.id === 'sonst' ? `<div class="row small">${known ? '<span class="mut">Ist bereits in Ihrer Einwand-Sammlung.</span>' : `<button class="btn sm" data-einwsave="${f.k}" data-i="${i}">In Einwand-Sammlung übernehmen</button><span class="mut">Steht danach bei allen Kunden im Menü.</span>`}</div>` : ''}
     </div>`; }).join('')}</div><button class="btn sm" data-addrow="${f.k}">+ Einwand</button>`;
@@ -127,20 +128,21 @@ function fieldHTML(f) {
   const d = D(), v = d[f.k], id = 'f_' + f.k;
   if (f.t === 'live') return `<div class="live" id="live_${f.id}"></div>`;
   if (f.t === 'sum') return `<div class="card" id="sumBox"></div>`;
-  if (f.t === 'info') return `<p class="note">${esc(f.l)}</p>`;
-  const cls = 'fld' + (isReq(f) ? ' req' : ''); const L = lab(f);
+  if (f.t === 'info') return `<div ${f.k ? `data-fk="${f.k}"` : ''} class="${f.warn ? 'warnbox bad' : 'note'}">${esc(f.lf ? f.lf(d) : f.l)}</div>`;
+  const cls = 'fld' + (isReq(f) ? ' req' : '') + (f.help ? ' helpfld' : ''); const L = lab(f);
+  const ib = f.info && INFO[f.info] ? ` <button type="button" class="ibtn" data-info="${f.info}" aria-label="Info und Skizzen">i</button>` : '';
   let inner = '';
   const u = unitOf(f);
   switch (f.t) {
-    case 'text': inner = `<input id="${id}" data-k="${f.k}" type="text" value="${esc(v)}" ${f.im === 'numeric' ? 'inputmode="numeric"' : f.im === 'tel' ? 'inputmode="tel" type="tel"' : f.im === 'email' ? 'inputmode="email"' : ''} ${f.ac ? `autocomplete="${f.ac}"` : 'autocomplete="off"'}>`; break;
+    case 'text': inner = `<input id="${id}" data-k="${f.k}" type="text"${f.dl ? ` list="dl_${f.k}"` : ''} value="${esc(v)}" ${f.im === 'numeric' ? 'inputmode="numeric"' : f.im === 'tel' ? 'inputmode="tel" type="tel"' : f.im === 'email' ? 'inputmode="email"' : ''} ${f.ac ? `autocomplete="${f.ac}"` : 'autocomplete="off"'}>`; break;
     case 'num': inner = `<div class="unit"><input id="${id}" data-k="${f.k}" type="text" inputmode="decimal" value="${esc(v)}">${u ? `<span>${esc(u)}</span>` : ''}</div>`; break;
     case 'date': inner = `<input id="${id}" data-k="${f.k}" type="date" value="${esc(v)}">`; break;
     case 'dt': inner = `<input id="${id}" data-k="${f.k}" type="datetime-local" value="${esc(v)}">`; break;
     case 'ta': inner = `<textarea id="${id}" data-k="${f.k}">${esc(v)}</textarea>`; break;
-    case 'sel': inner = `<select id="${id}" data-k="${f.k}"><option value="">Bitte wählen</option>${f.o.map(o => `<option ${v === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`; break;
+    case 'sel': inner = `<select id="${id}" data-k="${f.k}"><option value="">Bitte wählen</option>${f.o.concat(v && !f.o.includes(v) ? [v] : []).map(o => `<option ${v === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`; break;
     case 'btn': inner = `<div class="bigbtns" role="radiogroup">${f.o.map(o => `<label class="bigbtn"><input type="radio" name="${id}" data-k="${f.k}" value="${esc(o)}" ${v === o ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>`; break;
     case 'yn': inner = `<div class="chips" role="radiogroup">${['Ja', 'Nein'].map(o => `<label class="chip"><input type="radio" name="${id}" data-k="${f.k}" value="${o}" ${v === o ? 'checked' : ''}><span>${o}</span></label>`).join('')}</div>`; break;
-    case 'multi': inner = `<div class="chips">${f.o.map(o => `<label class="chip"><input type="checkbox" data-multi="${f.k}" value="${esc(o)}" ${(v || []).includes(o) ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>`; break;
+    case 'multi': inner = `<div class="chips">${f.o.concat((Array.isArray(v) ? v : v ? [v] : []).filter(x => !f.o.includes(x))).map(o => `<label class="chip"><input type="checkbox" data-multi="${f.k}" value="${esc(o)}" ${(v || []).includes(o) ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>`; break;
     case 'check': return `<div class="${cls}" data-fk="${f.k}"><label class="check"><input type="checkbox" data-k="${f.k}" ${v ? 'checked' : ''}> <span>${esc(L)}${isReq(f) ? ' *' : ''}</span></label></div>`;
     case 'rows': {
       if (f.einw) { inner = einwHTML(f, v); break; }
@@ -156,7 +158,8 @@ function fieldHTML(f) {
     }
     case 'sig': inner = `<canvas class="sig" data-sig="${f.k}"></canvas><div class="row" style="margin-top:6px"><button class="btn sm" data-sigclr="${f.k}">Löschen</button>${v ? '<span class="small mut">Unterschrift gespeichert</span>' : ''}</div>`; break;
   }
-  return `<div class="${cls}" data-fk="${f.k}"><label for="${id}">${esc(L)}${(f.t === 'num') ? '' : (u && f.t !== 'rows' ? ` (${esc(u)})` : '')}</label>${inner}${f.hint ? `<p class="note">${esc(f.hint)}</p>` : ''}</div>`;
+  if (f.dl) inner += `<datalist id="dl_${f.k}">${f.dl.map(o => `<option value="${esc(o)}">`).join('')}</datalist>`;
+  return `<div class="${cls}" data-fk="${f.k}"><label for="${id}">${esc(L)}${(f.t === 'num') ? '' : (u && f.t !== 'rows' ? ` (${esc(u)})` : '')}${ib}</label>${inner}${f.hint ? `<p class="note hint">${esc(f.hint)}</p>` : ''}</div>`;
 }
 
 const urlCache = new Map();
@@ -295,13 +298,17 @@ document.addEventListener('change', async e => {
     scheduleSave(); rerenderField(k); refreshLive();
   }
 });
+const SEC_KEYS = () => SCHEMA[SEC].f.map(x => x.k);
 function afterChange(k, structural) {
   scheduleSave();
   const f = FIELDS[k];
-  const before = SCHEMA[SEC].f.filter(visible).map(x => x.k).join();
   refreshLive();
-  const after = SCHEMA[SEC].f.filter(visible).map(x => x.k).join();
+  // Sichtbarkeit neu bewerten: gerenderte Felder mit den jetzt sichtbaren vergleichen
+  const before = $$('#main [data-fk]').map(e => e.dataset.fk).filter(x => FIELDS[x] && SEC_KEYS().includes(x)).join();
+  const after = SCHEMA[SEC].f.filter(x => visible(x) && x.k && !['live', 'sum'].includes(x.t)).map(x => x.k).join();
   const typK = /^typ_|^projekt$/.test(k);
+  if (/^zs_(bauart|frei_oben|apz|sls)$/.test(k)) { const v = zsVorschlag(D()); if (v && D().zs_tab !== v) { D().zs_tab = v; rerenderField('zs_tab'); } }
+  SCHEMA[SEC].f.filter(x => x.lf && x.k !== k && visible(x)).forEach(x => rerenderField(x.k));
   if (before !== after || typK || (structural && f && f.t === 'sel' && k === 'heiz_traeger')) { const y = scrollY; renderErfassung(); scrollTo(0, y); }
   const el = document.querySelector(`[data-fk="${k}"]`); if (el && f && isReq(f)) el.classList.toggle('miss', !isFilled(f, D()));
 }
@@ -314,6 +321,7 @@ document.addEventListener('click', async e => {
   if (ds.go) { e.preventDefault(); const ord = ORD(), np = ord.indexOf(SEC) + +ds.go; if (np >= ord.length) { location.hash = 'auswertung'; return; } if (np >= 0) { SEC = ord[np]; renderErfassung(); scrollTo(0, 0); } return; }
   if (ds.addrow) { e.preventDefault(); (D()[ds.addrow] = D()[ds.addrow] || []).push({}); rerenderField(ds.addrow); scheduleSave(); return; }
   if (ds.delrow) { e.preventDefault(); const a = D()[ds.delrow] || []; a.splice(+ds.i, 1); if (!a.length) a.push({}); rerenderField(ds.delrow); afterChange(ds.delrow); return; }
+  if (ds.info) { e.preventDefault(); e.stopPropagation(); showInfo(ds.info); return; }
   if (ds.einwsave) { e.preventDefault(); const r = (D()[ds.einwsave] || [])[+ds.i]; if (!r || !String(r.e || '').trim()) { toast('Bitte zuerst den Einwand als Stichwort eintragen.'); return; } EIG().push({ e: r.e.trim(), a: String(r.a || '').split('\n').filter(l => !/^→/.test(l)).join('\n').trim() }); saveSet(); rerenderField(ds.einwsave); toast('In die Einwand-Sammlung übernommen'); return; }
   if (ds.einwdel !== undefined) { e.preventDefault(); if (!await ask('Einwand aus der Sammlung löschen?', EIG()[+ds.einwdel].e, 'Löschen')) return; EIG().splice(+ds.einwdel, 1); saveSet(); renderSettings(); return; }
   if (ds.einwadd !== undefined) { e.preventDefault(); const r = SONST[+ds.einwadd]; if (r) { EIG().push({ e: r.e, a: r.a }); saveSet(); renderSettings(); toast('Übernommen'); } return; }
@@ -340,6 +348,14 @@ async function act(a, b) {
   if (a === 'resetset') { SET = Object.assign({}, CALC.DEF, { berater: SET.berater, omKey: SET.omKey, einw: SET.einw }); saveSet(); renderSettings(); toast('Standardwerte wiederhergestellt'); }
 }
 
+function showInfo(id) {
+  const x = INFO[id]; if (!x) return; const d = $('#dlg');
+  d.classList.add('wide'); d.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(x.t)}</h3><button class="btn sm" value="x" aria-label="Schließen">Schließen</button></div><div class="infobody">${x.h}</div>`;
+  d.querySelector('button').onclick = () => d.close(); d.onclose = () => d.classList.remove('wide');
+  try { d.showModal(); } catch (e) { }
+}
+/* Hilfen (Leitfaden, Tipps, Kundentyp) diskret über das Logo ein- und ausblenden */
+const setHelp = on => { document.body.classList.toggle('nohelp', !on); const l = $('#logoBtn'); if (l) l.setAttribute('aria-pressed', on ? 'true' : 'false'); LS.set('esm-help', on); };
 function ask(title, text, okLabel) {
   return new Promise(res => {
     const d = $('#dlg');
@@ -534,7 +550,7 @@ function flat(d) {
     if (['live', 'sum', 'info', 'photo', 'sig'].includes(f.t)) return;
     const v = d[f.k];
     if (f.t === 'rows') o[f.k] = (v || []).filter(r => r && Object.values(r).some(x => String(x).trim())).map(r => f.c.map(c => r[c.k] ?? '').join(' / ')).join(' | ');
-    else if (f.t === 'multi') o[f.k] = (v || []).join(', ');
+    else if (f.t === 'multi') o[f.k] = [].concat(v || []).join(', ');
     else if (f.t === 'check') o[f.k] = v ? 'Ja' : 'Nein';
     else o[f.k] = v ?? '';
   }));
@@ -654,6 +670,8 @@ addEventListener('hashchange', route);
 window.ESM = { rec: () => REC, photos: () => PHOTOS, res: () => (recalc(), RES), route, save: () => DB.put(REC), go: i => { SEC = i; renderErfassung(); } };
 
 (async () => {
+  setHelp(LS.get('esm-help', true));
+  $('#logoBtn').addEventListener('click', e => { e.preventDefault(); setHelp(document.body.classList.contains('nohelp')); });
   netState();
   await DB.open();
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }

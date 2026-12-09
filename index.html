@@ -100,7 +100,7 @@ table.t td.n,table.t th.n{text-align:right;white-space:nowrap;font-variant-numer
 .fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut);margin-top:6px}.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .note{font-size:13px;color:var(--mut)}
-.warnbox{background:var(--yel2);border-radius:10px;padding:10px 12px;font-size:14px;margin:8px 0}
+.warnbox{background:var(--yel2);border-radius:10px;padding:10px 12px;font-size:14px;margin:8px 0}.warnbox.bad{background:#fde9e9;border-left:4px solid #c62828}
 .okbox{background:color-mix(in srgb,var(--ok) 14%,transparent);border-radius:10px;padding:10px 12px;font-size:14px}
 .missing li{margin:3px 0}
 .bigbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -111,6 +111,21 @@ table.t td.n,table.t th.n{text-align:right;white-space:nowrap;font-variant-numer
 .tbadge{display:inline-block;vertical-align:middle;font:600 12px/1 -apple-system,sans-serif;color:#fff;padding:5px 9px;border-radius:12px;background:var(--c1);box-shadow:inset -8px 0 0 var(--c2);padding-right:15px;text-shadow:0 1px 1px rgba(0,0,0,.3);white-space:nowrap}
 .ttip{border:1px solid var(--line);border-left:6px solid var(--c1);border-radius:12px;padding:12px 14px;margin:0 0 18px;font-size:15px;background:var(--card)}
 .ttip>b{display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:4px}
+.logobtn{border:0;background:none;padding:0;margin:0;cursor:pointer;position:relative;line-height:0;-webkit-tap-highlight-color:transparent}
+.logobtn::after{content:'';position:absolute;right:-3px;bottom:2px;width:5px;height:5px;border-radius:50%;background:transparent}
+.nohelp .logobtn::after{background:#b8c0c9}
+.nohelp .guide,.nohelp .ttip,.nohelp .tbadge,.nohelp #live_typ,.nohelp .helpfld,.nohelp .etip,.nohelp .hint{display:none!important}
+.ibtn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--blue,#1565c0);color:var(--blue,#1565c0);background:#fff;font:700 13px/1 Georgia,serif;font-style:italic;margin-left:6px;vertical-align:middle;cursor:pointer;padding:0}
+dialog.wide{max-width:min(980px,96vw);width:96vw;max-height:92vh;overflow:auto}
+.infobody{margin-top:10px}.sk-intro{font-size:14px;color:var(--mut);margin:6px 0 10px}
+.sk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.sk{margin:0;border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff;display:flex;flex-direction:column;gap:6px}
+.sk svg{width:100%;height:auto;max-height:300px}.sk.sm svg{max-height:120px}
+.sk figcaption{font-size:13px;line-height:1.4}.sk figcaption b{display:block;font-size:14px;margin-bottom:2px}
+.sk-tag{align-self:flex-start;color:#fff;font:600 12px/1 -apple-system,sans-serif;padding:5px 9px;border-radius:10px}
+.sk-steps{font-size:14px;line-height:1.5;padding-left:20px}.sk-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13.5px}.sk-dl dt{font-weight:700}.sk-dl dd{margin:0}
+.infobody h4{margin:16px 0 6px}.sk-t td{vertical-align:top;font-size:13.5px}
+.etip{font-size:12.5px;color:var(--mut);border-left:3px solid var(--c1,#999);padding:2px 8px}
 .einwl{display:flex;flex-direction:column;gap:10px;margin-bottom:8px}.einw{border:1px solid var(--line);border-left:5px solid #9aa5b1;border-radius:10px;padding:10px;background:#fff;display:flex;flex-direction:column;gap:8px}.einw.offen{border-left-color:#e0a800}.einw.ok{border-left-color:#2e7d32}.einwtop{display:flex;gap:8px;align-items:center}.einwtop select:first-child,.einwtop input{flex:1;min-width:0}.einwtop select:nth-child(2){width:auto;flex:0 0 110px}.einw textarea{font-size:15px;line-height:1.45}.einw .row{gap:8px;align-items:center;flex-wrap:wrap}
 @media(max-width:600px){.einwtop{flex-wrap:wrap}.einwtop select:first-child{flex:1 1 100%}.einwtop select:nth-child(2){flex:1 1 auto}}
 .tbars{display:grid;gap:6px;margin-top:12px}.tbars div{display:grid;grid-template-columns:52px 1fr 34px;gap:8px;align-items:center;font-size:14px}
@@ -134,7 +149,7 @@ dialog{border:0;border-radius:16px;padding:20px;max-width:min(520px,92vw);backgr
 </head>
 <body>
 <header class="top">
-  <img src="logo.jpg" alt="Holst ESM Energiesystem Makler">
+  <button id="logoBtn" class="logobtn" type="button" aria-label="Gesprächshilfen ein- oder ausblenden" aria-pressed="true"><img src="logo.jpg" alt="Holst ESM Energiesystem Makler"></button>
   <div class="who"><b id="hdrName">Datenerfassung</b><span id="hdrSub">Vor-Ort-Aufnahme Heizung, PV und Speicher</span></div>
   <div class="status"><span class="dot" id="netDot"></span><span id="saveState">Bereit</span></div>
 </header>
@@ -150,6 +165,7 @@ dialog{border:0;border-radius:16px;padding:20px;max-width:min(520px,92vw);backgr
 <script src="schema.js"></script>
 <script src="typ.js"></script>
 <script src="einwand.js"></script>
+<script src="info.js"></script>
 <script src="calc.js"></script>
 <script src="vendor/jspdf.umd.min.js"></script>
 <script src="pdf.js"></script>
