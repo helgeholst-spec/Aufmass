@@ -10,11 +10,27 @@
   const ETAGE = ['Keller', 'EG', '1. OG', '2. OG', 'DG', 'Garage', 'Außen'];
   const fossil = d => ['Gas', 'Öl', 'Flüssiggas', 'Pellets', 'Scheitholz'].includes(d.heiz_traeger);
   const isOil = d => d.heiz_traeger === 'Öl';
+  const PROJ = ['PV-Anlage', 'Wärmepumpe', 'PV + Wärmepumpe'];
+  const needPV = d => d.projekt !== 'Wärmepumpe';
+  const needWP = d => d.projekt !== 'PV-Anlage';
 
   const S = [
     {
-      id: 'start', t: 'Einstieg & Kontakt', ph: 'Phase 1 · Rapport (ca. 10 %)',
-      guide: 'Tempo und Lautstärke des Kunden spiegeln, kurzer echter Smalltalk. Dann Agenda setzen: „Ich schlage vor: Erst lerne ich Sie und Ihr Haus kennen, dann schauen wir gemeinsam in Keller, Zählerschrank und aufs Dach, und am Ende rechnen wir zusammen. Etwa 90 Minuten, passt das für Sie?“',
+      id: 'typstart', t: 'Projekt & Kundentyp', ph: 'Phase 1 · Einstieg und Einschätzung',
+      guide: 'Begrüßen, Tempo und Lautstärke spiegeln, Agenda in einem Satz: „Erst lerne ich Sie und Ihr Haus kennen, dann schauen wir gemeinsam in Keller, Zählerschrank und aufs Dach, am Ende rechnen wir zusammen.“ Dann die drei Fragen ganz natürlich als Bedarfsfragen stellen. Alle passenden Antworten ankreuzen, auch mehrere. Der Kunde sieht keine Farben.',
+      f: [
+        { k: 'projekt', l: 'Worum geht es dem Kunden?', t: 'btn', req: 1, o: PROJ },
+        { k: 'typ_q1', l: '1. „Was war für Sie der Hauptauslöser, sich jetzt konkret mit einer PV-Anlage oder Wärmepumpe zu beschäftigen?“', t: 'multi', req: 1, o: ['Unabhängig von Energiekonzernen werden, laufende Kosten massiv senken', 'Technik ist spannend: E-Auto vom eigenen Dach laden, alles smart vernetzen', 'Haus für die Familie zukunftssicher machen, im Alter keine Sorgen um Heizkosten', 'Alte Heizung, selbst durchgerechnet: mit Förderung rechnet es sich jetzt am besten'] },
+        { k: 'typ_q2', l: '2. „Was ist Ihnen bei der Umsetzung und im späteren Betrieb am allerwichtigsten?“', t: 'multi', req: 1, o: ['Schnelle Installation, maximale Autarkie, ein Ansprechpartner für alles', 'Moderne Optik, App-Steuerung, innovative Technik, gute Stimmung', 'Reibungsloser Ablauf ohne Dreck und Stress, regionaler Betrieb mit gutem Service', 'Hoher Wirkungsgrad, genaue Wirtschaftlichkeit, Markenkomponenten, lange Garantien'] },
+        { k: 'typ_q3', l: '3. „Gibt es einen Punkt, der auf jeden Fall sauber geklärt sein muss, bevor Sie sich entscheiden?“', t: 'multi', req: 1, o: ['Verbindlicher Fertigstellungstermin, klarer Gesamtpreis ohne Nachforderungen', 'Dass es unkompliziert bleibt, keine seitenlangen Anträge', 'Was passiert, wenn im Winter etwas ausfällt, wie schnell kommt der Notdienst', 'Dachstatik, Heizlast nach DIN, genaue Aufschlüsselung der Förderung'] },
+        { k: 'typ_beob', l: 'Beobachtung (zählt halb)', t: 'multi', o: ['Spricht schnell und direkt', 'Spricht ruhig und überlegt', 'Fokus auf Ergebnisse, Zahlen, Fakten', 'Fokus auf Menschen, Familie, Gefühl'] },
+        { k: 'beruf', l: 'Beruf (nur schwacher Hinweis, zählt nicht)', t: 'text' },
+        { k: 'typ_manuell', l: 'Farbtyp manuell festlegen', t: 'sel', o: ['Rot', 'Gelb', 'Grün', 'Blau'] },
+        { k: '_live_typ', t: 'live', id: 'typ' }
+      ]
+    },
+    {
+      id: 'start', t: 'Kontakt & Erwartungen', ph: 'Phase 1 · Rapport (ca. 10 %)',
       f: [
         { k: 'termin_datum', l: 'Datum Ersttermin', t: 'date', req: 1 },
         { k: 'berater', l: 'Berater', t: 'text', req: 1 },
@@ -36,23 +52,26 @@
         { k: 'eigentuemer', l: 'Ist der Kunde Eigentümer?', t: 'yn', req: 1 },
         { k: 'entscheider', l: 'Wer entscheidet mit? (Partner, Kinder, Miteigentümer)', t: 'text', req: 1 },
         { k: 'quelle', l: 'Wie sind Sie auf uns aufmerksam geworden?', t: 'sel', o: ['Empfehlung', 'Website', 'Social Media', 'Partnerfirma', 'Messe / Veranstaltung', 'Kaltakquise', 'Sonstiges'] },
-        { k: 'erwartung', l: 'Welche Erwartungen haben Sie an den heutigen Termin?', t: 'ta', req: 1 },
+        { k: 'erwartung', l: 'Welche Erwartungen haben Sie an den heutigen Termin?', t: 'ta', req: 1, lt: { rot: 'Was muss heute herauskommen, damit sich der Termin für Sie gelohnt hat?', blau: 'Welche Informationen und Berechnungen erwarten Sie heute von mir?', gruen: 'Was wünschen Sie sich vom heutigen Gespräch, damit Sie sich gut aufgehoben fühlen?', gelb: 'Worauf freuen Sie sich bei dem Projekt am meisten, und was soll heute dabei herauskommen?' } },
         { k: 'vorberatung', l: 'Haben Sie sich schon beraten lassen oder liegen Angebote vor?', t: 'yn', req: 1 },
-        { k: 'vorangebote', l: 'Welche Angebote / Anbieter? Was hat Ihnen gefallen, was nicht?', t: 'ta', show: d => d.vorberatung === 'Ja' }
+        { k: 'vorangebote', l: 'Welche Angebote / Anbieter liegen vor?', t: 'text', show: d => d.vorberatung === 'Ja' },
+        { k: 'bed1', l: 'Was hat Ihnen bei den bisherigen Angeboten gefehlt?', t: 'ta', show: d => d.vorberatung === 'Ja', lt: { rot: 'Was hat Ihnen bei den bisherigen Angeboten konkret gefehlt?', blau: 'Welche Punkte waren in den bisherigen Angeboten für Sie noch nicht ausreichend geklärt?', gruen: 'Gab es etwas in den bisherigen Gesprächen, wo Sie sich noch nicht ganz abgeholt gefühlt haben?', gelb: 'Was hat Ihnen bisher noch gefehlt, damit Sie wirklich sagen: Das begeistert mich?' } }
       ]
     },
     {
       id: 'ziele', t: 'Ziele & Motivation', ph: 'Phase 2 · Bedarf und Schmerz (ca. 50 %)',
       guide: 'Wer fragt, der führt: offene W-Fragen, 80 % redet der Kunde. Nachfragen statt erklären („Was genau meinen Sie damit?“). Noch keine Produkte nennen.',
       f: [
-        { k: 'motive', l: 'Was ist der Anlass, sich jetzt damit zu beschäftigen?', t: 'multi', req: 1, o: ['Energiekosten senken', 'Unabhängigkeit vom Versorger', 'Heizung alt oder defekt', 'Umwelt / Klima', 'Gesetz / GEG / CO₂-Preis', 'E-Mobilität', 'Notstrom / Versorgungssicherheit', 'Wertsteigerung Immobilie', 'Altersvorsorge / planbare Kosten'] },
+        { k: 'bed2', l: 'Was ist jetzt der entscheidende Grund, das Thema anzugehen?', t: 'ta', req: 1, lt: { rot: 'Was ist für Sie jetzt der entscheidende Grund, das Thema umzusetzen?', blau: 'Was ist für Sie die Hauptmotivation hinter der Investition?', gruen: 'Was ist Ihnen persönlich am wichtigsten bei dieser Entscheidung?', gelb: 'Was reizt Sie am meisten an der Idee, Ihren eigenen Strom zu erzeugen?' } },
+        { k: 'motive', l: 'Anlass (ankreuzen)', t: 'multi', req: 1, o: ['Energiekosten senken', 'Unabhängigkeit vom Versorger', 'Heizung alt oder defekt', 'Umwelt / Klima', 'Gesetz / GEG / CO₂-Preis', 'E-Mobilität', 'Notstrom / Versorgungssicherheit', 'Wertsteigerung Immobilie', 'Altersvorsorge / planbare Kosten'] },
+        { k: 'bed3', l: 'Was hat für Sie Priorität: Rendite, Unabhängigkeit, Sicherheit oder ein gutes Gefühl?', t: 'ta', req: 1, lt: { rot: 'Was hat für Sie Priorität: Rendite, Unabhängigkeit oder Planungssicherheit?', blau: 'Welche Faktoren sind für Sie entscheidend: Wirtschaftlichkeit, Sicherheit oder Autarkie?', gruen: 'Was würde Ihnen mehr Sicherheit geben: eine hohe Ersparnis oder ein rundum gutes Gefühl?', gelb: 'Was ist Ihnen dabei wichtiger: mehr Freiheit, mehr Ersparnis oder einfach ein gutes Gefühl?' } },
         { k: 'konzept_muss', l: 'Was muss Ihr neues Energiekonzept unbedingt erfüllen?', t: 'ta', req: 1 },
         { k: 'heute_stoert', l: 'Was stört Sie heute am meisten an Ihrer Energieversorgung?', t: 'ta', req: 1 },
-        { k: 'nichtstun', l: 'Was passiert aus Ihrer Sicht, wenn Sie in den nächsten Jahren nichts verändern?', t: 'ta' },
+        { k: 'nichtstun', l: 'Was passiert aus Ihrer Sicht, wenn Sie in den nächsten Jahren nichts verändern?', t: 'ta', lt: { rot: 'Was kostet es Sie, wenn Sie noch zwei Jahre warten?', blau: 'Haben Sie schon durchgerechnet, wie sich Ihre Energiekosten ohne Veränderung entwickeln?', gruen: 'Was würde Ihnen Sorgen machen, wenn alles so bleibt wie heute?', gelb: 'Wie fühlt es sich an, wenn in fünf Jahren alles noch genauso ist wie heute?' } },
         { k: 'komponenten', l: 'Woran denken Sie bereits?', t: 'multi', o: ['Photovoltaik', 'Stromspeicher', 'Wärmepumpe', 'Wallbox', 'Notstrom / Ersatzstrom', 'Energiemanagement (HEMS)', 'Dynamischer Stromtarif', 'Klimatisierung'] },
         { k: 'komp_wuensche', l: 'Besondere Wünsche an Komponenten (Marke, Optik, Garantie, Herkunft)?', t: 'ta' },
         { k: 'zeitrahmen', l: 'Bis wann soll das Projekt umgesetzt sein?', t: 'sel', req: 1, o: ['So schnell wie möglich', 'Innerhalb 3 Monaten', 'Innerhalb 6 Monaten', 'Innerhalb 12 Monaten', 'Noch offen'] },
-        { k: 'budget', l: 'Gibt es ein Budget, in dem wir planen sollen?', t: 'text' },
+        { k: 'budget', l: 'In welchem Investitionsrahmen sollen wir planen?', t: 'text', lt: { rot: 'In welchem Investitionsrahmen bewegen wir uns, damit es für Sie Sinn ergibt?', blau: 'Welchen Investitionsrahmen haben Sie aktuell kalkuliert?', gruen: 'In welchem Rahmen würde sich die Investition für Sie gut anfühlen?', gelb: 'In welchem Rahmen darf sich das Ganze bewegen, damit es sich für Sie gut anfühlt?' } },
         { k: 'finanzierung', l: 'Finanzierung', t: 'sel', o: ['Eigenkapital', 'Kredit / KfW', 'Mischung', 'Noch offen'] }
       ]
     },
@@ -90,11 +109,11 @@
         { k: 'strom_gp', l: 'Strom-Grundpreis (brutto)', t: 'num', req: 1, u: '€/Monat' },
         { k: 'strom_anbieter', l: 'Stromanbieter / Tarif', t: 'text' },
         { k: 'wp_tarif', l: 'Separater Wärmepumpen- / Heizstromzähler?', t: 'yn' },
-        { k: 'heiz_traeger', l: 'Womit heizen Sie heute?', t: 'sel', req: 1, o: ['Gas', 'Öl', 'Flüssiggas', 'Pellets', 'Scheitholz', 'Nachtspeicher / Strom direkt', 'Wärmepumpe', 'Fernwärme'] },
-        { k: 'heiz_jahre', l: 'Heizenergie der letzten Jahre (Menge laut Abrechnung)', t: 'rows', req: 1, min: 3, c: [{ k: 'jahr', l: 'Jahr', t: 'num' }, { k: 'menge', l: 'Menge', t: 'num' }, { k: 'eur', l: 'Kosten €', t: 'num' }], unit: d => window.CALC ? CALC.heizEinheit(d.heiz_traeger) : '' },
-        { k: 'heiz_preis', l: 'Arbeitspreis Heizenergie (brutto)', t: 'num', req: 1, u: d => window.CALC ? CALC.heizPreisEinheit(d.heiz_traeger) : '' },
+        { k: 'heiz_traeger', l: 'Womit heizen Sie heute?', t: 'sel', req: 'wp', o: ['Gas', 'Öl', 'Flüssiggas', 'Pellets', 'Scheitholz', 'Nachtspeicher / Strom direkt', 'Wärmepumpe', 'Fernwärme'] },
+        { k: 'heiz_jahre', l: 'Heizenergie der letzten Jahre (Menge laut Abrechnung)', t: 'rows', req: 'wp', min: 3, c: [{ k: 'jahr', l: 'Jahr', t: 'num' }, { k: 'menge', l: 'Menge', t: 'num' }, { k: 'eur', l: 'Kosten €', t: 'num' }], unit: d => window.CALC ? CALC.heizEinheit(d.heiz_traeger) : '' },
+        { k: 'heiz_preis', l: 'Arbeitspreis Heizenergie (brutto)', t: 'num', req: 'wp', u: d => window.CALC ? CALC.heizPreisEinheit(d.heiz_traeger) : '' },
         { k: 'heiz_gp', l: 'Grundpreis Heizung (brutto)', t: 'num', u: '€/Jahr', show: d => ['Gas', 'Fernwärme', 'Flüssiggas', 'Wärmepumpe', 'Nachtspeicher / Strom direkt'].includes(d.heiz_traeger) },
-        { k: 'heiz_ww', l: 'Wird das Warmwasser über die Heizung erzeugt?', t: 'yn', req: 1 },
+        { k: 'heiz_ww', l: 'Wird das Warmwasser über die Heizung erzeugt?', t: 'yn', req: 'wp' },
         { k: 'ww_art', l: 'Wie wird Warmwasser sonst erzeugt?', t: 'sel', o: ['Durchlauferhitzer', 'Elektro-Boiler', 'Gastherme separat', 'Sonstiges'], show: d => d.heiz_ww === 'Nein' },
         { k: 'zusatzheiz', l: 'Zusatzheizung (Kamin, Ofen) – Holz pro Jahr', t: 'num', u: 'rm' },
         { k: 'wartung_heute', l: 'Wartung + Schornsteinfeger heute', t: 'num', u: '€/Jahr', def: 250 },
@@ -112,12 +131,12 @@
       id: 'zielbild', t: 'Zielbild', ph: 'Phase 2 · Wunschzustand',
       guide: '„Woran würden Sie in einem Jahr merken, dass sich die Entscheidung gelohnt hat?“ Die Antwort wörtlich notieren, sie kommt in der Lösungspräsentation wieder.',
       f: [
-        { k: 'zielbild', l: 'Woran merken Sie in einem Jahr, dass es sich gelohnt hat?', t: 'ta', req: 1 },
+        { k: 'zielbild', l: 'Woran merken Sie in einem Jahr, dass es sich gelohnt hat?', t: 'ta', req: 1, lt: { rot: 'Woran messen Sie in einem Jahr, dass es ein voller Erfolg war?', blau: 'Welche Zahlen müssen in einem Jahr stimmen, damit es für Sie ein Erfolg war?', gruen: 'Woran merken Sie und Ihre Familie in einem Jahr, dass es die richtige Entscheidung war?', gelb: 'Stellen Sie sich vor, die Anlage läuft seit einem Jahr: Was erzählen Sie Ihren Freunden?' } },
         { k: 'prio', l: 'Was ist Ihnen am wichtigsten?', t: 'multi', req: 1, o: ['Wirtschaftlichkeit', 'Möglichst hohe Autarkie', 'Niedrige Investition', 'Planbare Monatskosten', 'Optik', 'Marke / Qualität', 'Garantie und Service', 'Schnelle Umsetzung'] },
-        { k: 'notstrom', l: 'Notstrom / Ersatzstrom gewünscht?', t: 'yn' },
+        { k: 'notstrom', l: 'Notstrom / Ersatzstrom gewünscht?', t: 'yn', pv: 1 },
         { k: 'smartmeter', l: 'Smart Meter gewünscht?', t: 'yn' },
         { k: 'dyn_tarif', l: 'Dynamischer Stromtarif interessant?', t: 'yn' },
-        { k: 'pv_laden', l: 'E-Auto überwiegend tagsüber mit PV-Überschuss laden?', t: 'yn', show: d => d.eauto_geplant === 'Ja' || d.eauto_vorh === 'Ja' }
+        { k: 'pv_laden', l: 'E-Auto überwiegend tagsüber mit PV-Überschuss laden?', t: 'yn', pv: 1, show: d => d.eauto_geplant === 'Ja' || d.eauto_vorh === 'Ja' }
       ]
     },
     {
@@ -130,7 +149,7 @@
       ]
     },
     {
-      id: 'heizung', t: 'Rundgang: Heizungskeller', ph: 'Rundgang · Experte, der prüft',
+      id: 'heizung', wp: 1, t: 'Rundgang: Heizungskeller', ph: 'Rundgang · Experte, der prüft',
       guide: 'Jetzt als Fachmann prüfen, ob und wie Sie helfen können. Laut mitdenken, kleine Tipps geben (Reziprozität). Sicherheit: nichts Plombiertes öffnen.',
       f: [
         { k: 'heiz_hersteller', l: 'Hersteller / Modell Bestandsheizung', t: 'text', req: 1 },
@@ -173,7 +192,7 @@
       ]
     },
     {
-      id: 'wp_aussen', t: 'Rundgang: Aufstellort Wärmepumpe', ph: 'Rundgang',
+      id: 'wp_aussen', wp: 1, t: 'Rundgang: Aufstellort Wärmepumpe', ph: 'Rundgang',
       f: [
         { k: 'wp_untergrund', l: 'Untergrund am Aufstellort', t: 'sel', req: 1, o: ['Erde / Rasen', 'Pflaster', 'Kies', 'Beton', 'Asphalt', 'Sonstiges'] },
         { k: 'wp_abstand_eintritt', l: 'Abstand Außeneinheit bis Leitungseintritt', t: 'num', req: 1, u: 'm' },
@@ -213,21 +232,21 @@
         { k: 'grossverbr', l: 'Großverbraucher über 3,6 kW (Durchlauferhitzer, Sauna, Pool, Wallbox …)', t: 'rows', min: 1, c: [{ k: 'art', l: 'Art', t: 'text' }, { k: 'anz', l: 'Stück', t: 'num' }, { k: 'kw', l: 'kW', t: 'num' }] },
         { k: 'bestand_pv', l: 'Bestehende PV-Anlage?', t: 'yn', req: 1 },
         { k: 'bestand_pv_daten', l: 'Bestands-PV: kWp, Wechselrichter, Inbetriebnahme, Einspeiseart', t: 'ta', req: 1, show: d => d.bestand_pv === 'Ja' },
-        { k: 'bestand_pv_integr', l: 'Bestands-PV in Eigenverbrauch integrieren?', t: 'yn', show: d => d.bestand_pv === 'Ja' },
+        { pv: 1, k: 'bestand_pv_integr', l: 'Bestands-PV in Eigenverbrauch integrieren?', t: 'yn', show: d => d.bestand_pv === 'Ja' },
         { k: 'weitere_erzeuger', l: 'Weitere Erzeuger (BHKW, Wind, Balkonkraftwerk)', t: 'text' },
-        { k: 'speicher_ort', l: 'Geplanter Standort Speicher / Wechselrichter', t: 'text', req: 1 },
-        { k: 'speicher_etage', l: 'Etage Speicher / Wechselrichter', t: 'sel', req: 1, o: ETAGE },
-        { k: 'speicher_temp', l: 'Standort frostfrei und unter 40 °C?', t: 'yn', req: 1 },
-        { k: 'speicher_abstaende', l: 'Abstände eingehalten (HAK und Zählerschrank 1,2 m, Wasserzähler 0,5 m, Zugang 80 × 55 cm)?', t: 'yn', req: 1 },
-        { k: 'kabel_speicher_zs', l: 'Kabellänge Speicher bis Zählerschrank', t: 'num', req: 1, u: 'm' },
-        { k: 'durchbrueche', l: 'Wanddurchbrüche Speicher bis Zählerschrank', t: 'num', u: 'Stück' },
-        { k: 'netzempfang', l: 'Mobilfunkempfang am Zähler / Speicher', t: 'sel', req: 1, o: ['Sehr gut (4 Balken)', 'Gut (3)', 'Ausreichend (2)', 'Schwach (1)', 'Kein Netz'] },
+        { pv: 1, k: 'speicher_ort', l: 'Geplanter Standort Speicher / Wechselrichter', t: 'text', req: 1 },
+        { pv: 1, k: 'speicher_etage', l: 'Etage Speicher / Wechselrichter', t: 'sel', req: 1, o: ETAGE },
+        { pv: 1, k: 'speicher_temp', l: 'Standort frostfrei und unter 40 °C?', t: 'yn', req: 1 },
+        { pv: 1, k: 'speicher_abstaende', l: 'Abstände eingehalten (HAK und Zählerschrank 1,2 m, Wasserzähler 0,5 m, Zugang 80 × 55 cm)?', t: 'yn', req: 1 },
+        { pv: 1, k: 'kabel_speicher_zs', l: 'Kabellänge Speicher bis Zählerschrank', t: 'num', req: 1, u: 'm' },
+        { pv: 1, k: 'durchbrueche', l: 'Wanddurchbrüche Speicher bis Zählerschrank', t: 'num', u: 'Stück' },
+        { pv: 1, k: 'netzempfang', l: 'Mobilfunkempfang am Zähler / Speicher', t: 'sel', req: 1, o: ['Sehr gut (4 Balken)', 'Gut (3)', 'Ausreichend (2)', 'Schwach (1)', 'Kein Netz'] },
         { k: 'lan', l: 'Internet am Speicherstandort', t: 'sel', req: 1, o: ['LAN vorhanden', 'WLAN gut', 'WLAN schwach', 'dLAN / Powerline', 'Nichts'] },
         { k: 'wallbox_vorh', l: 'Wallbox vorhanden?', t: 'yn', req: 1 },
         { k: 'wallbox_daten', l: 'Wallbox: Hersteller, Modell, Leistung', t: 'text', show: d => d.wallbox_vorh === 'Ja' },
-        { k: 'wallbox_gew', l: 'Neue Wallbox gewünscht?', t: 'yn', req: 1 },
-        { k: 'wallbox_m', l: 'Entfernung Wallbox bis Zählerschrank', t: 'num', u: 'm', req: 1, show: d => d.wallbox_gew === 'Ja' },
-        { k: 'wmsb', l: 'Wettbewerblicher Messstellenbetreiber gewünscht?', t: 'yn' },
+        { pv: 1, k: 'wallbox_gew', l: 'Neue Wallbox gewünscht?', t: 'yn', req: 1 },
+        { pv: 1, k: 'wallbox_m', l: 'Entfernung Wallbox bis Zählerschrank', t: 'num', u: 'm', req: 1, show: d => d.wallbox_gew === 'Ja' },
+        { pv: 1, k: 'wmsb', l: 'Wettbewerblicher Messstellenbetreiber gewünscht?', t: 'yn' },
         { k: 'foto_zs_zu', l: 'Foto: Zählerschrank geschlossen, gerade von vorn', t: 'photo', req: 1 },
         { k: 'foto_zs_offen', l: 'Foto: Zählerschrank vollständig geöffnet', t: 'photo', req: 1 },
         { k: 'foto_zs_oben', l: 'Foto: oberer Anschlussraum', t: 'photo', req: 1 },
@@ -236,9 +255,9 @@
         { k: 'foto_hak', l: 'Foto: Hausanschlusskasten mit Sicherungsgröße', t: 'photo', req: 1 },
         { k: 'foto_zaehler', l: 'Fotos: alle Zähler (Nummer und Stand lesbar)', t: 'photo', req: 1 },
         { k: 'foto_pas', l: 'Foto: Potentialausgleichsschiene / Erdung', t: 'photo', req: 1 },
-        { k: 'foto_speicher_ort', l: 'Fotos: Standort Speicher / Wechselrichter', t: 'photo', req: 1 },
-        { k: 'foto_kabelweg_ac', l: 'Fotos / Video: Kabelweg Speicher bis Zählerschrank', t: 'photo', req: 1 },
-        { k: 'foto_netz', l: 'Screenshot: Mobilfunkempfang am Standort', t: 'photo', req: 1 },
+        { pv: 1, k: 'foto_speicher_ort', l: 'Fotos: Standort Speicher / Wechselrichter', t: 'photo', req: 1 },
+        { pv: 1, k: 'foto_kabelweg_ac', l: 'Fotos / Video: Kabelweg Speicher bis Zählerschrank', t: 'photo', req: 1 },
+        { pv: 1, k: 'foto_netz', l: 'Screenshot: Mobilfunkempfang am Standort', t: 'photo', req: 1 },
         { k: 'foto_uv', l: 'Fotos: Unterverteilung / Sicherungen', t: 'photo', show: d => d.uv === 'Ja' },
         { k: 'foto_wallbox', l: 'Fotos: Wallbox-Standort / Typenschild', t: 'photo', req: 1, show: d => d.wallbox_vorh === 'Ja' || d.wallbox_gew === 'Ja' },
         { k: 'foto_grossverbr', l: 'Fotos: Typenschilder Großverbraucher', t: 'photo', show: d => (d.grossverbr || []).some(r => r && r.art) },
@@ -246,7 +265,7 @@
       ]
     },
     {
-      id: 'dach', t: 'Rundgang: Dach', ph: 'Rundgang',
+      id: 'dach', pv: 1, t: 'Rundgang: Dach', ph: 'Rundgang',
       guide: 'Dachneigung mit dem Smartphone messen. Ziegel von vorn und hinten mit Zollstock fotografieren. Pro Dachfläche eine Zeile.',
       f: [
         { k: 'dachform', l: 'Dachform', t: 'sel', req: 1, o: ['Satteldach', 'Walmdach', 'Pultdach', 'Flachdach', 'Zeltdach', 'Mansarddach', 'Sonstiges'] },
@@ -287,7 +306,7 @@
       ]
     },
     {
-      id: 'baustelle', t: 'Rundgang: Gerüst & Logistik', ph: 'Rundgang',
+      id: 'baustelle', pv: 1, t: 'Rundgang: Gerüst & Logistik', ph: 'Rundgang',
       f: [
         { k: 'geruest_durch', l: 'Gerüst gestellt durch', t: 'sel', req: 1, o: ['Fachbetrieb (im Angebot)', 'Kunde (BG-konform)'] },
         { k: 'geruest_seiten', l: 'Gerüst an Seite', t: 'multi', req: 1, o: ['Nord', 'Ost', 'Süd', 'West'] },
@@ -308,23 +327,23 @@
       id: 'loesung', t: 'Lösung & Planung', ph: 'Phase 4 · Nutzen statt Datenblatt (ca. 20 %)',
       guide: 'Nur zeigen, was zu den genannten Zielen passt. Merkmal → Vorteil → Nutzen, und das Zielbild des Kunden wörtlich wieder aufgreifen. Ergebnisse unter „Auswertung“.',
       f: [
-        { k: 'pv_modul_typ', l: 'Modul (Hersteller / Typ)', t: 'text' },
-        { k: 'pv_modul_wp', l: 'Modulleistung', t: 'num', u: 'Wp', def: 450 },
-        { k: 'pv_module', l: 'Module gesamt (leer = Summe der Dachflächen)', t: 'num', u: 'Stück' },
-        { k: 'speicher_kwh', l: 'Speicher nutzbar', t: 'num', u: 'kWh' },
-        { k: 'wr_kw', l: 'Wechselrichter', t: 'num', u: 'kW' },
-        { k: 'wp_geplant', l: 'Wärmepumpe einplanen?', t: 'yn', def: 'Ja' },
-        { k: 'wp_modell', l: 'Wärmepumpe (Hersteller / Modell / Kältemittel)', t: 'text', show: d => d.wp_geplant !== 'Nein' },
-        { k: 'wp_kw', l: 'Wärmepumpe Heizleistung (A-7/W35 bzw. Norm)', t: 'num', u: 'kW', show: d => d.wp_geplant !== 'Nein' },
-        { k: 'jaz', l: 'Jahresarbeitszahl (leer = aus Vorlauftemperatur)', t: 'num', show: d => d.wp_geplant !== 'Nein' },
-        { k: 'preis_pv', l: 'Angebotspreis PV inkl. Speicher (0 % MwSt.)', t: 'num', u: '€' },
-        { k: 'preis_wp', l: 'Angebotspreis Wärmepumpe brutto, vor Förderung', t: 'num', u: '€', show: d => d.wp_geplant !== 'Nein' },
+        { pv: 1, k: 'pv_modul_typ', l: 'Modul (Hersteller / Typ)', t: 'text' },
+        { pv: 1, k: 'pv_modul_wp', l: 'Modulleistung', t: 'num', u: 'Wp', def: 450 },
+        { pv: 1, k: 'pv_module', l: 'Module gesamt (leer = Summe der Dachflächen)', t: 'num', u: 'Stück' },
+        { pv: 1, k: 'speicher_kwh', l: 'Speicher nutzbar', t: 'num', u: 'kWh' },
+        { pv: 1, k: 'wr_kw', l: 'Wechselrichter', t: 'num', u: 'kW' },
+        { k: 'wp_geplant', l: 'Wärmepumpe zusätzlich einplanen?', t: 'yn', def: 'Ja', show: d => !d.projekt },
+        { wp: 1, k: 'wp_modell', l: 'Wärmepumpe (Hersteller / Modell / Kältemittel)', t: 'text', show: d => d.wp_geplant !== 'Nein' },
+        { wp: 1, k: 'wp_kw', l: 'Wärmepumpe Heizleistung (A-7/W35 bzw. Norm)', t: 'num', u: 'kW', show: d => d.wp_geplant !== 'Nein' },
+        { wp: 1, k: 'jaz', l: 'Jahresarbeitszahl (leer = aus Vorlauftemperatur)', t: 'num', show: d => d.wp_geplant !== 'Nein' },
+        { pv: 1, k: 'preis_pv', l: 'Angebotspreis PV inkl. Speicher (0 % MwSt.)', t: 'num', u: '€' },
+        { wp: 1, k: 'preis_wp', l: 'Angebotspreis Wärmepumpe brutto, vor Förderung', t: 'num', u: '€', show: d => d.wp_geplant !== 'Nein' },
         { k: 'preis_sonst', l: 'Sonstiges (Zählerschrank, Wallbox, Gerüst extra)', t: 'num', u: '€' },
-        { k: 'einkommen', l: 'Zu versteuerndes Haushaltseinkommen (Ø letzte 2 Jahre)', t: 'sel', req: 1, o: ['bis 30.000 €', 'bis 40.000 €', 'bis 50.000 €', 'bis 60.000 €', 'über 60.000 €', 'keine Angabe'], show: d => d.wp_geplant !== 'Nein' },
-        { k: 'antrag_datum', l: 'Geplantes Datum Förderantrag (KfW 458)', t: 'date', show: d => d.wp_geplant !== 'Nein' },
-        { k: 'opp_aktiv', l: 'Opportunitätskosten einrechnen (Alternative: neue fossile Heizung)', t: 'check' },
-        { k: 'opp_preis', l: 'Kosten Erneuerung Gasheizung / Ölheizung inkl. Montage', t: 'num', u: '€', def: 14000, show: d => d.opp_aktiv },
-        { k: 'opp_jahr', l: 'Erneuerung fällig in Jahr (1 = sofort)', t: 'num', show: d => d.opp_aktiv },
+        { wp: 1, k: 'einkommen', l: 'Zu versteuerndes Haushaltseinkommen (Ø letzte 2 Jahre)', t: 'sel', req: 1, o: ['bis 30.000 €', 'bis 40.000 €', 'bis 50.000 €', 'bis 60.000 €', 'über 60.000 €', 'keine Angabe'], show: d => d.wp_geplant !== 'Nein' },
+        { wp: 1, k: 'antrag_datum', l: 'Geplantes Datum Förderantrag (KfW 458)', t: 'date', show: d => d.wp_geplant !== 'Nein' },
+        { wp: 1, k: 'opp_aktiv', l: 'Opportunitätskosten einrechnen (Alternative: neue fossile Heizung)', t: 'check' },
+        { wp: 1, k: 'opp_preis', l: 'Kosten Erneuerung Gasheizung / Ölheizung inkl. Montage', t: 'num', u: '€', def: 14000, show: d => d.opp_aktiv },
+        { wp: 1, k: 'opp_jahr', l: 'Erneuerung fällig in Jahr (1 = sofort)', t: 'num', show: d => d.opp_aktiv },
         { k: 'fk_betrag', l: 'Fremdkapital (Kredit)', t: 'num', u: '€' },
         { k: 'fk_zins', l: 'Sollzins', t: 'num', u: '% p. a.', show: d => +d.fk_betrag > 0 },
         { k: 'fk_jahre', l: 'Laufzeit', t: 'num', u: 'Jahre', show: d => +d.fk_betrag > 0 },
@@ -336,10 +355,12 @@
       guide: 'Einwand zuerst emotional anerkennen („Ich verstehe gut, dass Ihnen das wichtig ist …“), dann sachlich. Immer mit festem nächstem Termin gehen.',
       f: [
         { k: 'einwaende', l: 'Einwände und Antworten', t: 'rows', min: 2, c: [{ k: 'e', l: 'Einwand', t: 'text' }, { k: 'a', l: 'Antwort / Status', t: 'text' }] },
+        { k: 'bed5', l: 'Was brauchen Sie noch, um eine Entscheidung treffen zu können?', t: 'ta', lt: { rot: 'Was brauchen Sie noch von mir, um das heute entscheiden zu können?', blau: 'Welche Informationen benötigen Sie noch, um eine fundierte Entscheidung treffen zu können?', gruen: 'Was würde Ihnen helfen, am Ende mit einem wirklich guten Gefühl Ja zu sagen?', gelb: 'Was müsste heute passieren, damit Sie sagen: Das will ich jetzt angehen?' } },
+        { k: 'abschlussfrage', l: 'Abschlussfrage gestellt, Reaktion des Kunden', t: 'ta' },
         { k: 'naechster_schritt', l: 'Nächster Schritt', t: 'sel', req: 1, o: ['Angebotsbesprechung', 'Technischer Vor-Ort-Termin', 'Auftrag erteilt', 'Bedenkzeit', 'Kein Interesse'] },
         { k: 'folgetermin', l: 'Folgetermin (Datum und Uhrzeit)', t: 'dt', req: 1, show: d => !['Kein Interesse', 'Auftrag erteilt'].includes(d.naechster_schritt) },
         { k: 'unterlagen', l: 'Unterlagen, die der Kunde nachreicht', t: 'multi', o: ['Ausweis Vorder- und Rückseite', 'Grundbuchauszug', 'Meldebescheinigung', 'Einkommensteuerbescheide (2 Jahre, ggf. Partner)', 'Vollmacht Netzanmeldung', 'Bauplan / Grundriss', 'Strom- und Heizkostenabrechnungen', 'Schornsteinfeger-Protokoll', 'Energieausweis'] },
-        { k: 'kfw_konto', l: 'KfW-Konto gemeinsam angelegt?', t: 'yn', show: d => d.wp_geplant !== 'Nein' },
+        { wp: 1, k: 'kfw_konto', l: 'KfW-Konto gemeinsam angelegt?', t: 'yn', show: d => d.wp_geplant !== 'Nein' },
         { k: 'fb_note', l: 'Wie bewerten Sie den heutigen Termin? (1–10)', t: 'sel', o: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'] },
         { k: 'fb_highlight', l: 'Was war heute Ihr Highlight?', t: 'ta' },
         { k: 'fb_fehlte', l: 'Was fehlte zur 10?', t: 'ta', show: d => d.fb_note && +d.fb_note < 10 },
@@ -352,6 +373,13 @@
       ]
     }
   ];
+  // Sichtbarkeit: Bedingung + Projektart (PV / WP)
+  const SVIS = (s, d) => !(s.pv && !needPV(d)) && !(s.wp && !needWP(d));
+  const VIS = (f, d) => !(f.pv && !needPV(d)) && !(f.wp && !needWP(d)) && (!f.show || !!f.show(d)) && SVIS(SEC_OF[f.k] || {}, d);
+  const REQ = (f, d) => f.req === 'wp' ? needWP(d) : !!f.req;
+  const SEC_OF = {};
+  S.forEach(s => s.f.forEach(f => SEC_OF[f.k] = s));
+  window.VIS = VIS; window.SVIS = SVIS; window.REQ = REQ; window.needPV = needPV; window.needWP = needWP;
   window.SCHEMA = S;
   window.FIELDS = {};
   S.forEach(s => s.f.forEach(f => { f.sec = s.id; window.FIELDS[f.k] = f; }));

@@ -193,7 +193,7 @@
     let jaz = n(d.jaz);
     if (!jaz) jaz = vl ? (vl <= 35 ? 4.0 : vl <= 45 ? 3.5 : vl <= 55 ? 3.0 : 2.6) : d.verteilung === 'Fußbodenheizung' ? 4.0 : (d.verteilung || '').includes('Fußboden') ? 3.6 : 3.2;
     R.jaz = jaz;
-    const wpPlan = d.wp_geplant !== 'Nein' && t !== 'Wärmepumpe' && qNutz > 0;
+    const wpPlan = !!(d.projekt !== 'PV-Anlage' && (d.projekt || d.wp_geplant !== 'Nein') && t !== 'Wärmepumpe' && qNutz > 0);
     R.wpPlan = wpPlan;
     const wpHeizEl = wpPlan ? qHeiz / jaz : 0, wpWWEl = wpPlan ? qWW / S.jazWW : 0;
     R.wpStrom = wpHeizEl + wpWWEl;
@@ -216,9 +216,10 @@
       return S.pvErtragSued * (ORI_F[o] || 0.85) * tilt;
     };
     let modSum = flaechen.reduce((s, r) => s + n(r.mod), 0);
-    const nMod = n(d.pv_module) || modSum;
+    const nMod = d.projekt === 'Wärmepumpe' ? 0 : (n(d.pv_module) || modSum);
     let ertrag = 0;
-    if (modSum && nMod === modSum) flaechen.forEach(r => ertrag += n(r.mod) * wp_ / 1000 * spezErtrag(r));
+    if (!nMod) ertrag = 0;
+    else if (modSum && nMod === modSum) flaechen.forEach(r => ertrag += n(r.mod) * wp_ / 1000 * spezErtrag(r));
     else ertrag = nMod * wp_ / 1000 * spezErtrag(flaechen[0] || { ori: 'S', neig: 35 });
     R.kwp = nMod * wp_ / 1000; R.pvErtrag = ertrag; R.spezErtrag = R.kwp ? ertrag / R.kwp : spezErtrag(flaechen[0] || { ori: 'S' });
     R.ertragQuelle = wetter && wetter.gti ? 'Wetterdaten (Einstrahlung × PR)' : 'Ausrichtungstabelle';

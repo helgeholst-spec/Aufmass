@@ -47,7 +47,16 @@ const saveSet = () => LS.set('esm-settings', SET);
 /* ---------- Zustand ---------- */
 let REC = null, PHOTOS = [], SEC = 0, VIEW = 'kunden', RES = null, saveT = null;
 const D = () => REC.data;
-const visible = f => !f.show || !!f.show(D());
+const visible = f => VIS(f, D());
+const isReq = f => REQ(f, D());
+const TY = () => REC ? TYP.calc(D()) : { sc: {}, prim: null, sec: null, label: '' };
+const lab = f => { const t = TY(); return (f.lt && t.prim && f.lt[t.prim]) || f.l; };
+// Abschnittsreihenfolge: nach Kundentyp sortiert, ohne Abschnitte, die zur Projektart nicht passen
+function ORD() {
+  const t = TY(), ids = (t.prim && TYP.ORDER[t.prim]) || TYP.BASE;
+  return ids.map(id => SCHEMA.findIndex(s => s.id === id)).filter(i => i >= 0 && SVIS(SCHEMA[i], D()));
+}
+const badge = t => t && t.prim ? `<span class="tbadge" style="--c1:${TYP.C[t.prim].hex};--c2:${TYP.C[t.sec || t.prim].hex}">${esc(t.label)}</span>` : '';
 
 function toast(msg, ms = 2600) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), ms); }
 function setSaved(txt) { $('#saveState').textContent = txt; }
@@ -81,10 +90,10 @@ function isFilled(f, d) {
 }
 function missing(secIdx) {
   const out = [];
-  SCHEMA.forEach((s, i) => { if (secIdx !== undefined && i !== secIdx) return; s.f.forEach(f => { if (f.req && visible(f) && !isFilled(f, D())) out.push({ s, f }); }); });
+  SCHEMA.forEach((s, i) => { if (secIdx !== undefined && i !== secIdx) return; if (!SVIS(s, D())) return; s.f.forEach(f => { if (isReq(f) && visible(f) && !isFilled(f, D())) out.push({ s, f }); }); });
   return out;
 }
-function secCount(i) { const s = SCHEMA[i]; const req = s.f.filter(f => f.req && visible(f)); return { all: req.length, done: req.filter(f => isFilled(f, D())).length }; }
+function secCount(i) { const s = SCHEMA[i]; const req = s.f.filter(f => isReq(f) && visible(f)); return { all: req.length, done: req.filter(f => isFilled(f, D())).length }; }
 
 /* ---------- Rendering: Felder ---------- */
 function unitOf(f) { return typeof f.u === 'function' ? f.u(D()) : f.u || ''; }
@@ -93,7 +102,7 @@ function fieldHTML(f) {
   if (f.t === 'live') return `<div class="live" id="live_${f.id}"></div>`;
   if (f.t === 'sum') return `<div class="card" id="sumBox"></div>`;
   if (f.t === 'info') return `<p class="note">${esc(f.l)}</p>`;
-  const cls = 'fld' + (f.req ? ' req' : '');
+  const cls = 'fld' + (isReq(f) ? ' req' : ''); const L = lab(f);
   let inner = '';
   const u = unitOf(f);
   switch (f.t) {
@@ -103,9 +112,10 @@ function fieldHTML(f) {
     case 'dt': inner = `<input id="${id}" data-k="${f.k}" type="datetime-local" value="${esc(v)}">`; break;
     case 'ta': inner = `<textarea id="${id}" data-k="${f.k}">${esc(v)}</textarea>`; break;
     case 'sel': inner = `<select id="${id}" data-k="${f.k}"><option value="">Bitte wählen</option>${f.o.map(o => `<option ${v === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`; break;
+    case 'btn': inner = `<div class="bigbtns" role="radiogroup">${f.o.map(o => `<label class="bigbtn"><input type="radio" name="${id}" data-k="${f.k}" value="${esc(o)}" ${v === o ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>`; break;
     case 'yn': inner = `<div class="chips" role="radiogroup">${['Ja', 'Nein'].map(o => `<label class="chip"><input type="radio" name="${id}" data-k="${f.k}" value="${o}" ${v === o ? 'checked' : ''}><span>${o}</span></label>`).join('')}</div>`; break;
     case 'multi': inner = `<div class="chips">${f.o.map(o => `<label class="chip"><input type="checkbox" data-multi="${f.k}" value="${esc(o)}" ${(v || []).includes(o) ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>`; break;
-    case 'check': return `<div class="${cls}" data-fk="${f.k}"><label class="check"><input type="checkbox" data-k="${f.k}" ${v ? 'checked' : ''}> <span>${esc(f.l)}${f.req ? ' *' : ''}</span></label></div>`;
+    case 'check': return `<div class="${cls}" data-fk="${f.k}"><label class="check"><input type="checkbox" data-k="${f.k}" ${v ? 'checked' : ''}> <span>${esc(L)}${isReq(f) ? ' *' : ''}</span></label></div>`;
     case 'rows': {
       const unit = f.unit ? f.unit(d) : '';
       const rows = v && v.length ? v : [{}];
@@ -119,7 +129,7 @@ function fieldHTML(f) {
     }
     case 'sig': inner = `<canvas class="sig" data-sig="${f.k}"></canvas><div class="row" style="margin-top:6px"><button class="btn sm" data-sigclr="${f.k}">Löschen</button>${v ? '<span class="small mut">Unterschrift gespeichert</span>' : ''}</div>`; break;
   }
-  return `<div class="${cls}" data-fk="${f.k}"><label for="${id}">${esc(f.l)}${(f.t === 'num') ? '' : (u && f.t !== 'rows' ? ` (${esc(u)})` : '')}</label>${inner}</div>`;
+  return `<div class="${cls}" data-fk="${f.k}"><label for="${id}">${esc(L)}${(f.t === 'num') ? '' : (u && f.t !== 'rows' ? ` (${esc(u)})` : '')}</label>${inner}</div>`;
 }
 
 const urlCache = new Map();
@@ -129,14 +139,18 @@ function hydratePhotos(root) { $$('img[data-pid]', root).forEach(img => { const 
 /* ---------- Ansicht: Erfassung ---------- */
 function renderErfassung() {
   if (!REC) return renderKunden();
-  const s = SCHEMA[SEC];
-  const rail = SCHEMA.map((x, i) => { const c = secCount(i); return `<button class="${i === SEC ? 'on' : ''} ${c.all && c.done === c.all ? 'done' : ''}" data-sec="${i}"><span class="no">${c.all && c.done === c.all ? '✓' : i + 1}</span><span class="t">${esc(x.t)}</span><span class="c">${c.done}/${c.all}</span></button>`; }).join('');
+  const ord = ORD();
+  if (!ord.includes(SEC)) SEC = ord[0];
+  const pos = ord.indexOf(SEC);
+  const s = SCHEMA[SEC], t = TY();
+  const rail = ord.map((i, n) => { const x = SCHEMA[i], c = secCount(i); return `<button class="${i === SEC ? 'on' : ''} ${c.all && c.done === c.all ? 'done' : ''}" data-sec="${i}"><span class="no">${c.all && c.done === c.all ? '✓' : n + 1}</span><span class="t">${esc(x.t)}</span><span class="c">${c.done}/${c.all}</span></button>`; }).join('');
+  const tip = t.prim && TYP.TIPS[s.id] ? `<div class="ttip" style="--c1:${TYP.C[t.prim].hex}"><b>${badge(t)} So führen Sie diesen Teil</b>${esc(TYP.TIPS[s.id][t.prim])}${t.sec && TYP.TIPS[s.id][t.sec] !== TYP.TIPS[s.id][t.prim] ? `<span class="small" style="display:block;margin-top:4px">Zweitfarbe ${esc(TYP.C[t.sec].n)}: ${esc(TYP.C[t.sec].fokus)}</span>` : ''}</div>` : '';
   const fields = s.f.filter(visible).map(fieldHTML).join('');
   $('#main').innerHTML = `<div class="wrap"><aside class="rail" aria-label="Stationen">${rail}</aside>
-  <section class="card sec-in" id="secCard"><div class="ph">${esc(s.ph)}</div><h2>${SEC + 1}. ${esc(s.t)}</h2>
-  ${s.guide ? `<div class="guide"><b>Gesprächsleitfaden</b>${esc(s.guide)}</div>` : ''}
+  <section class="card sec-in" id="secCard"><div class="ph">${esc(s.ph)}</div><h2>${pos + 1}. ${esc(s.t)}</h2>
+  ${s.guide ? `<div class="guide"><b>Gesprächsleitfaden</b>${esc(s.guide)}</div>` : ''}${tip}
   <form id="frm" autocomplete="off">${fields}</form>
-  <div class="navbtns"><button class="btn" data-go="-1" ${SEC === 0 ? 'disabled' : ''}>Zurück</button><span class="small mut" id="secMiss"></span><button class="btn pri" data-go="1">${SEC === SCHEMA.length - 1 ? 'Zur Auswertung' : 'Weiter'}</button></div></section>
+  <div class="navbtns"><button class="btn" data-go="-1" ${pos === 0 ? 'disabled' : ''}>Zurück</button><span class="small mut" id="secMiss"></span><button class="btn pri" data-go="1">${pos === ord.length - 1 ? 'Zur Auswertung' : 'Weiter'}</button></div></section>
   <aside class="side" id="side"></aside></div>`;
   hydratePhotos($('#main'));
   initSigs();
@@ -157,9 +171,16 @@ function refreshLive() {
     <p class="lbl" style="margin:10px 0 0">${best ? esc(best.name) + (best.amort ? ' · Amortisation nach ' + fmt(best.amort, 1) + ' Jahren' : '') : 'Verbrauch, Dachflächen und Preise eintragen.'}</p>`;
   }
   const sb = $('#sumBox'); if (sb) sb.innerHTML = summaryHTML();
+  const lt = $('#live_typ');
+  if (lt) {
+    const t = TY(), mx = Math.max(1, ...Object.values(t.sc));
+    lt.innerHTML = `<div class="lbl">Kundentyp</div><div class="big">${t.prim ? esc(t.label) : 'noch offen'}</div>
+    <div class="tbars">${TYP.IDX.map(c => `<div><span>${TYP.C[c].n}</span><i><b style="width:${t.sc[c] / mx * 100}%;background:${TYP.C[c].hex}"></b></i><em>${fmt(t.sc[c], 1)}</em></div>`).join('')}</div>
+    ${t.prim ? `<p class="lbl" style="margin:10px 0 0"><b style="color:#fff">${esc(TYP.C[t.prim].kurz)}.</b> Fokus: ${esc(TYP.C[t.prim].fokus)} Vermeiden: ${esc(TYP.C[t.prim].meiden)}</p><p class="lbl" style="margin:6px 0 0">${esc(TYP.WARUM[t.prim])} Formulierungen und Tipps sind jetzt angepasst.${t.sicher ? '' : ' Einschätzung noch unsicher, im Gespräch weiter beobachten.'}</p>` : '<p class="lbl" style="margin:10px 0 0">Antworten ankreuzen, dann passt sich der Bogen an.</p>'}`;
+  }
   const side = $('#side');
   if (side) {
-    const m = missing().length, tot = SCHEMA.reduce((a, _, i) => a + secCount(i).all, 0);
+    const m = missing().length, tot = ORD().reduce((a, i) => a + secCount(i).all, 0);
     side.innerHTML = `<div class="kpi"><div class="l">Pflichtangaben erledigt</div><div class="v">${tot - m} / ${tot}</div><div class="prog"><i style="width:${tot ? (tot - m) / tot * 100 : 0}%"></i></div></div>
     <div class="kpi"><div class="l">Energiekosten heute</div><div class="v">${eur(R.kostenHeute)}</div><div class="l">pro Jahr</div></div>
     <div class="kpi"><div class="l">Heizlast (Verbrauch / Gradtage)</div><div class="v">${R.heizlast ? fmt(R.heizlast, 1) + ' kW' : '–'}</div><div class="l">${R.hlWm2 ? fmt(R.hlWm2) + ' W/m²' : ''}</div></div>
@@ -167,12 +188,14 @@ function refreshLive() {
     <div class="kpi"><div class="l">Strombedarf mit WP</div><div class="v">${R.bedarfMitWP ? fmt(R.bedarfMitWP) + ' kWh' : '–'}</div></div>`;
   }
   const c = secCount(SEC), sm = $('#secMiss'); if (sm) sm.textContent = c.all ? `${c.done} von ${c.all} Pflichtangaben` : '';
-  $$('.rail button').forEach((b, i) => { const x = secCount(i); b.querySelector('.c').textContent = `${x.done}/${x.all}`; const dn = x.all && x.done === x.all; b.classList.toggle('done', !!dn); b.querySelector('.no').textContent = dn ? '✓' : i + 1; });
+  $$('.rail button').forEach((b, n) => { const x = secCount(+b.dataset.sec); b.querySelector('.c').textContent = `${x.done}/${x.all}`; const dn = x.all && x.done === x.all; b.classList.toggle('done', !!dn); b.querySelector('.no').textContent = dn ? '✓' : n + 1; });
   updateHeader();
 }
 function summaryHTML() {
   const d = D(), R = RES, li = [];
   const nm = [d.anrede, d.vorname, d.nachname].filter(Boolean).join(' ');
+  if (d.projekt) li.push(`Es geht um: <b>${esc(d.projekt)}</b>.`);
+  if (d.bed2) li.push(`Ihr entscheidender Grund: „${esc(d.bed2)}“`);
   if (d.motive && d.motive.length) li.push(`Ihr Anlass: <b>${esc(d.motive.join(', '))}</b>.`);
   if (d.heute_stoert) li.push(`Was Sie heute stört: „${esc(d.heute_stoert)}“`);
   if (d.konzept_muss) li.push(`Das neue Konzept muss: „${esc(d.konzept_muss)}“`);
@@ -184,9 +207,9 @@ function summaryHTML() {
   return `<h3>${nm ? esc(nm) + ', so habe ich Sie verstanden' : 'So habe ich Sie verstanden'}</h3><ul>${li.map(x => `<li>${x}</li>`).join('') || '<li class="mut">Wird aus den bisherigen Antworten erstellt.</li>'}</ul><p><b>Habe ich Ihre Situation damit richtig erfasst, oder fehlt noch etwas Wichtiges?</b></p>`;
 }
 function updateHeader() {
-  if (!REC) { $('#hdrName').textContent = 'Datenerfassung'; return; }
+  if (!REC) { $('#hdrName').textContent = 'Datenerfassung'; $('#hdrSub').textContent = 'Vor-Ort-Aufnahme Heizung, PV und Speicher'; return; }
   const d = D(); const nm = [d.vorname, d.nachname].filter(Boolean).join(' ') || 'Neuer Kunde';
-  $('#hdrName').textContent = nm; $('#hdrSub').textContent = [d.ort, d.termin_datum && new Date(d.termin_datum + 'T12:00').toLocaleDateString('de-DE')].filter(Boolean).join(' · ');
+  $('#hdrName').innerHTML = esc(nm) + ' ' + badge(TY()); $('#hdrSub').textContent = [d.projekt, d.ort, d.termin_datum && new Date(d.termin_datum + 'T12:00').toLocaleDateString('de-DE')].filter(Boolean).join(' · ');
 }
 
 /* Signatur */
@@ -246,8 +269,9 @@ function afterChange(k, structural) {
   const before = SCHEMA[SEC].f.filter(visible).map(x => x.k).join();
   refreshLive();
   const after = SCHEMA[SEC].f.filter(visible).map(x => x.k).join();
-  if (before !== after || (structural && f && f.t === 'sel' && k === 'heiz_traeger')) { const y = scrollY; renderErfassung(); scrollTo(0, y); }
-  const el = document.querySelector(`[data-fk="${k}"]`); if (el && f && f.req) el.classList.toggle('miss', !isFilled(f, D()));
+  const typK = /^typ_|^projekt$/.test(k);
+  if (before !== after || typK || (structural && f && f.t === 'sel' && k === 'heiz_traeger')) { const y = scrollY; renderErfassung(); scrollTo(0, y); }
+  const el = document.querySelector(`[data-fk="${k}"]`); if (el && f && isReq(f)) el.classList.toggle('miss', !isFilled(f, D()));
 }
 function rerenderField(k) { const el = document.querySelector(`[data-fk="${k}"]`); if (!el) return; const w = document.createElement('div'); w.innerHTML = fieldHTML(FIELDS[k]); const n = w.firstElementChild; el.replaceWith(n); hydratePhotos(n); }
 
@@ -255,7 +279,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('button,[data-open],[data-act]'); if (!b) return;
   const ds = b.dataset;
   if (ds.sec !== undefined) { SEC = +ds.sec; renderErfassung(); scrollTo(0, 0); return; }
-  if (ds.go) { e.preventDefault(); const nx = SEC + +ds.go; if (nx >= SCHEMA.length) { location.hash = 'auswertung'; return; } if (nx >= 0) { SEC = nx; renderErfassung(); scrollTo(0, 0); } return; }
+  if (ds.go) { e.preventDefault(); const ord = ORD(), np = ord.indexOf(SEC) + +ds.go; if (np >= ord.length) { location.hash = 'auswertung'; return; } if (np >= 0) { SEC = ord[np]; renderErfassung(); scrollTo(0, 0); } return; }
   if (ds.addrow) { e.preventDefault(); (D()[ds.addrow] = D()[ds.addrow] || []).push({}); rerenderField(ds.addrow); scheduleSave(); return; }
   if (ds.delrow) { e.preventDefault(); const a = D()[ds.delrow] || []; a.splice(+ds.i, 1); if (!a.length) a.push({}); rerenderField(ds.delrow); afterChange(ds.delrow); return; }
   if (ds.delph) { e.preventDefault(); const p = PHOTOS.find(x => x.id === ds.delph); if (!p) return; if (!await ask('Foto löschen?', 'Das Foto wird von diesem Gerät entfernt.', 'Löschen')) return; await DB.delPhoto(p.id); PHOTOS = PHOTOS.filter(x => x !== p); rerenderField(p.field); refreshLive(); scheduleSave(); return; }
@@ -302,7 +326,7 @@ async function renderKunden() {
   <input type="search" id="q" placeholder="Suchen nach Name, Ort, PLZ" style="margin-bottom:12px">
   <div class="list" id="lst">${all.length ? '' : '<div class="card"><h3>Noch keine Kunden erfasst</h3><p class="mut">Tippen Sie auf „Neuer Kunde“. Alles wird auf diesem Gerät gespeichert, auch ohne Netz.</p></div>'}</div>
   <input type="file" id="impFile" accept="application/json,.json" hidden>`;
-  const draw = q => { $('#lst').innerHTML = all.filter(r => !q || JSON.stringify([r.data.vorname, r.data.nachname, r.data.ort, r.data.plz]).toLowerCase().includes(q)).map(r => { const d = r.data; return `<div class="item" data-open="${esc(r.id)}" role="button" tabindex="0"><div><b>${esc([d.vorname, d.nachname].filter(Boolean).join(' ') || 'Ohne Namen')}</b><div class="small mut">${esc([d.plz, d.ort].filter(Boolean).join(' '))} · Termin ${esc(d.termin_datum ? new Date(d.termin_datum + 'T12:00').toLocaleDateString('de-DE') : '–')} · geändert ${new Date(r.updated).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}</div></div><span class="btn sm">Öffnen</span></div>`; }).join('') || (all.length ? '<p class="mut">Kein Treffer.</p>' : $('#lst').innerHTML); };
+  const draw = q => { $('#lst').innerHTML = all.filter(r => !q || JSON.stringify([r.data.vorname, r.data.nachname, r.data.ort, r.data.plz]).toLowerCase().includes(q)).map(r => { const d = r.data; const tt = TYP.calc(d); return `<div class="item" data-open="${esc(r.id)}" role="button" tabindex="0"><div><b>${esc([d.vorname, d.nachname].filter(Boolean).join(' ') || 'Ohne Namen')}</b> ${badge(tt)} <span class="small mut">${esc(d.projekt || '')}</span><div class="small mut">${esc([d.plz, d.ort].filter(Boolean).join(' '))} · Termin ${esc(d.termin_datum ? new Date(d.termin_datum + 'T12:00').toLocaleDateString('de-DE') : '–')} · geändert ${new Date(r.updated).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}</div></div><span class="btn sm">Öffnen</span></div>`; }).join('') || (all.length ? '<p class="mut">Kein Treffer.</p>' : $('#lst').innerHTML); };
   if (all.length) draw('');
   $('#q').oninput = e => draw(e.target.value.toLowerCase());
   $('#impFile').onchange = importJSON;
@@ -319,6 +343,7 @@ function renderAuswertung() {
   const w = REC.wetter;
   $('#main').innerHTML = `<h1>Auswertung ${esc([d.vorname, d.nachname].filter(Boolean).join(' '))}</h1>
   <p class="mut">Alle Beträge brutto, Jahr 1. Grundlagen und Annahmen stehen unter „Einstellungen“.</p>
+  ${(() => { const t = TY(); if (!t.prim) return ''; const c = TYP.C[t.prim]; return `<div class="ttip" style="--c1:${c.hex}"><b>${badge(t)} So präsentieren Sie die Lösung</b>${esc(c.strategie)} ${t.prim === 'rot' ? 'Zuerst: Ersparnis pro Jahr, Amortisation und Autarkie der besten zwei Varianten.' : t.prim === 'blau' ? 'Alle Tabellen und Annahmen zeigen, Wetterabgleich als Beleg nutzen.' : t.prim === 'gruen' ? 'Zuerst: planbare Monatskosten, Förderung und Sicherheit, dann die Zahlen.' : 'Zuerst: Autarkie, E-Auto vom Dach und das Zukunftsbild, Zahlen kurz.'}<span class="small" style="display:block;margin-top:6px">Abschlussfragen: ${esc(c.abschluss.join('  '))}</span></div>`; })()}
   <div class="kpis" style="margin:14px 0">
    <div class="kpi"><div class="l">Energiekosten heute</div><div class="v">${eur(R.kostenHeute)}</div><div class="l">20 J. bei +4 %: ${eur(R.k20.p4)}</div></div>
    <div class="kpi"><div class="l">Heizlast</div><div class="v">${R.heizlast ? fmt(R.heizlast, 1) + ' kW' : '–'}</div><div class="l">WP empfohlen ${R.wpEmpf ? fmt(R.wpEmpf, 1) + ' kW' : '–'}</div></div>
@@ -478,14 +503,14 @@ function flat(d) {
   }));
   return o;
 }
-function results(R) {
-  const o = { erg_kosten_heute: Math.round(R.kostenHeute), erg_kosten_20j_4pct: Math.round(R.k20.p4), erg_heizlast_kw: +R.heizlast.toFixed(1), erg_wp_empf_kw: +R.wpEmpf.toFixed(1), erg_wp_strom_kwh: Math.round(R.wpStrom), erg_pv_kwp: +R.kwp.toFixed(2), erg_pv_ertrag_kwh: Math.round(R.pvErtrag), erg_kfw_zuschuss: R.kfw ? Math.round(R.kfw.betrag) : '' };
+function results(R, d) {
+  const o = { erg_kundentyp: TYP.calc(d || {}).label, erg_projekt: (d && d.projekt) || '', erg_kosten_heute: Math.round(R.kostenHeute), erg_kosten_20j_4pct: Math.round(R.k20.p4), erg_heizlast_kw: +R.heizlast.toFixed(1), erg_wp_empf_kw: +R.wpEmpf.toFixed(1), erg_wp_strom_kwh: Math.round(R.wpStrom), erg_pv_kwp: +R.kwp.toFixed(2), erg_pv_ertrag_kwh: Math.round(R.pvErtrag), erg_kfw_zuschuss: R.kfw ? Math.round(R.kfw.betrag) : '' };
   R.sz.forEach(s => { o['erg_' + s.id + '_kosten_jahr'] = Math.round(s.summe); if (s.id !== 'heute') { o['erg_' + s.id + '_ersparnis_jahr'] = Math.round(s.ersparnis); o['erg_' + s.id + '_amortisation_j'] = s.amort ? +s.amort.toFixed(1) : ''; } });
   return o;
 }
 async function exportCSV(all) {
   const recs = all ? await DB.all() : [REC];
-  const rows = recs.map(r => { const R = CALC.run(r.data, SET, r.wetter); return Object.assign({ id: r.id, erstellt: r.created, geaendert: r.updated, firstname: r.data.vorname || '', lastname: r.data.nachname || '', email: r.data.email || '', phone: r.data.telefon || '' }, flat(r.data), results(R)); });
+  const rows = recs.map(r => { const R = CALC.run(r.data, SET, r.wetter); return Object.assign({ id: r.id, erstellt: r.created, geaendert: r.updated, firstname: r.data.vorname || '', lastname: r.data.nachname || '', email: r.data.email || '', phone: r.data.telefon || '' }, flat(r.data), results(R, r.data)); });
   const cols = [...new Set(rows.flatMap(r => Object.keys(r)))];
   const q = v => { const s = String(v ?? ''); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const labels = cols.map(c => (FIELDS[c] && FIELDS[c].l) || c);
@@ -493,7 +518,7 @@ async function exportCSV(all) {
   await saveFile(all ? `ESM_Kunden_${todayISO()}.csv` : fname('csv'), csv, 'text/csv');
 }
 const blobToB64 = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
-function jsonOf() { recalc(); return { format: 'holst-esm-datenerfassung', version: 1, exportiert: new Date().toISOString(), kunde: { id: REC.id, erstellt: REC.created, geaendert: REC.updated, daten: REC.data, wetter: REC.wetter }, crm: Object.assign({ firstname: D().vorname, lastname: D().nachname, email: D().email, phone: D().telefon, street: D().strasse, zip: D().plz, city: D().ort }, results(RES)) }; }
+function jsonOf() { recalc(); return { format: 'holst-esm-datenerfassung', version: 1, exportiert: new Date().toISOString(), kunde: { id: REC.id, erstellt: REC.created, geaendert: REC.updated, daten: REC.data, wetter: REC.wetter }, crm: Object.assign({ firstname: D().vorname, lastname: D().nachname, email: D().email, phone: D().telefon, street: D().strasse, zip: D().plz, city: D().ort }, results(RES, D())) }; }
 async function exportJSON(withPhotos) {
   const o = jsonOf();
   if (withPhotos) { o.fotos = []; for (const p of PHOTOS) o.fotos.push({ feld: p.field, label: FIELDS[p.field] ? FIELDS[p.field].l : p.field, aufgenommen: p.ts, data: await blobToB64(p.blob) }); }

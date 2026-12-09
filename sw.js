@@ -1,6 +1,6 @@
 /* Holst ESM – Service Worker: App-Dateien offline vorhalten */
-const V = 'esm-v1';
-const CORE = ['./', 'index.html', 'schema.js', 'calc.js', 'pdf.js', 'app.js', 'vendor/jspdf.umd.min.js', 'logo.jpg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
+const V = 'esm-v2';
+const CORE = ['./', 'index.html', 'schema.js', 'typ.js', 'calc.js', 'pdf.js', 'app.js', 'vendor/jspdf.umd.min.js', 'logo.jpg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

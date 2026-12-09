@@ -74,7 +74,7 @@
     };
     const fieldBlank = f => {
       const unit = typeof f.u === 'function' ? '' : (f.u || '');
-      const cond = f.show ? ' (falls zutreffend)' : '';
+      const cond = f.show ? ' (falls zutreffend)' : (f.pv ? ' (nur PV)' : f.wp ? ' (nur WP)' : '');
       const lab = f.l + cond + (f.req ? ' *' : '');
       switch (f.t) {
         case 'text': case 'num': case 'date': case 'dt': {
@@ -85,7 +85,7 @@
           y += l.length * 4 + 4; break;
         }
         case 'ta': lines(2, lab); break;
-        case 'sel': opts(lab, f.o); break;
+        case 'sel': case 'btn': opts(lab, f.o); break;
         case 'multi': opts(lab + ' (Mehrfachnennung)', f.o); break;
         case 'yn': {
           const l = wrap(lab, 140, 9); need(l.length * 4 + 4); font(9, f.req ? 'bold' : 'normal'); doc.text(l, M, y + 3.3);
@@ -128,7 +128,10 @@
       font(18, 'bold'); doc.text(T(name || 'Kunde'), M, y + 6); y += 10;
       font(10, 'normal', GREY);
       doc.text(T([d.strasse, [d.plz, d.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ') + (d.telefon ? ' · ' + d.telefon : '') + (d.email ? ' · ' + d.email : '')), M, y + 3); y += 6;
-      doc.text(T(`Berater: ${d.berater || '-'} · Erfasst am ${datum || '-'} · Stand ${new Date(rec.updated).toLocaleString('de-DE')}`), M, y + 3); y += 9;
+      doc.text(T(`Berater: ${d.berater || '-'} · Erfasst am ${datum || '-'} · Stand ${new Date(rec.updated).toLocaleString('de-DE')}`), M, y + 3); y += 6;
+      const ty = TYP.calc(d);
+      if (d.projekt || ty.label) { font(10, 'bold'); doc.text(T(`Projekt: ${d.projekt || '-'} · Kundentyp: ${ty.label || 'offen'}${ty.prim ? ' (' + TYP.C[ty.prim].kurz + ')' : ''}`), M, y + 3); y += 6; if (ty.prim) { const tl = wrap('Strategie: ' + TYP.C[ty.prim].strategie + ' Vermeiden: ' + TYP.C[ty.prim].meiden, CW, 8.5); font(8.5, 'normal', GREY); doc.text(tl, M, y + 3); y += tl.length * 3.8 + 1; } }
+      y += 3;
       // Ergebnisse
       const R = res;
       secHead('', { t: 'Auswertung auf einen Blick', ph: 'Alle Beträge brutto, Jahr 1' });
@@ -156,12 +159,15 @@
     }
 
     // Abschnitte
+    let secNo = 0;
     SCHEMA.forEach((s, i) => {
-      secHead(i + 1, s);
+      if (!blank && !SVIS(s, d)) return;
+      secHead(++secNo, blank && (s.pv || s.wp) ? Object.assign({}, s, { t: s.t + (s.pv ? ' (nur bei PV)' : ' (nur bei Wärmepumpe)') }) : s);
       const pf = [];
       s.f.forEach(f => {
         if (blank) { if (f.t === 'photo') pf.push(f); else fieldBlank(f); return; }
-        if (f.show && !f.show(d)) return;
+        if (!VIS(f, d)) return;
+        f = Object.assign({}, f, { req: REQ(f, d) });
         if (f.t === 'live' || f.t === 'info') return;
         if (f.t === 'sum') return;
         if (f.t === 'photo') { const n = photos.filter(p => p.field === f.k).length; kv(f.l, n ? `${n} Foto${n > 1 ? 's' : ''} (Anhang)` : (f.req ? 'FEHLT' : '–'), { col: n ? NAVY : f.req ? RED : GREY }); return; }
@@ -183,6 +189,26 @@
       if (!blank && s.id === 'zusammenfassung') { /* Zusammenfassung oben als Felder */ }
     });
 
+    // Farbtyp-Anhang (Blanko)
+    if (blank) {
+      page();
+      font(15, 'bold'); doc.text(T('Kundentyp: Auswertung und Gesprächsführung'), M, y + 5); y += 9;
+      font(8.8, 'normal', GREY);
+      const il = wrap('Auswertung der drei Einstiegsfragen: Die angekreuzten Antworten zählen je einen Punkt, in der Reihenfolge der Antworten Rot, Gelb, Grün, Blau. Beobachtung zählt halb: schnell/direkt = Rot + Gelb, ruhig/überlegt = Grün + Blau, Ergebnisse = Rot + Blau, Menschen = Gelb + Grün. Höchste Punktzahl = Hauptfarbe; Zweitfarbe ab 60 % der Hauptfarbe = Mischtyp.', CW, 8.8);
+      doc.text(il, M, y + 3); y += il.length * 3.9 + 3;
+      font(9.5); doc.text(T('Punkte:   Rot ______   Gelb ______   Grün ______   Blau ______        Typ: ______________________'), M, y + 3); y += 9;
+      const bedK = ['bed1', 'bed2', 'bed3', 'budget', 'bed5'];
+      TYP.IDX.forEach(c => {
+        const C = TYP.C[c];
+        need(60); doc.setFillColor(...C.hex.match(/\w\w/g).map(h => parseInt(h, 16))); doc.rect(M, y, CW, 7, 'F'); font(10.5, 'bold', [255, 255, 255]); doc.text(T(`${C.n}: ${C.kurz}`), M + 3, y + 5); y += 10;
+        kv('Fokus / vermeiden', C.fokus + ' Vermeiden: ' + C.meiden);
+        kv('Lösung präsentieren', C.strategie);
+        kv('Reihenfolge Bogen', TYP.WARUM[c]);
+        kv('Bedarfsfragen', bedK.map((k, i) => (i + 1) + '. ' + FIELDS[k].lt[c]).join('  '));
+        kv('Abschlussfragen', C.abschluss.join('  '));
+        y += 3;
+      });
+    }
     // Rechenblatt (Blanko)
     if (blank) {
       page();
@@ -217,7 +243,7 @@
 
     if (!blank) {
       y += 4;
-      const m = []; SCHEMA.forEach(s => s.f.forEach(f => { if (f.req && (!f.show || f.show(d))) { const ok = f.t === 'photo' ? photos.some(p => p.field === f.k) : f.t === 'rows' ? (d[f.k] || []).some(r => r && Object.entries(r).some(([k, v]) => k !== 'jahr' && String(v).trim())) : f.t === 'multi' ? (d[f.k] || []).length : f.t === 'check' || f.t === 'sig' ? !!d[f.k] : String(d[f.k] ?? '').trim() !== ''; if (!ok) m.push(f.l); } }));
+      const m = []; SCHEMA.forEach(s => s.f.forEach(f => { if (REQ(f, d) && VIS(f, d)) { const ok = f.t === 'photo' ? photos.some(p => p.field === f.k) : f.t === 'rows' ? (d[f.k] || []).some(r => r && Object.entries(r).some(([k, v]) => k !== 'jahr' && String(v).trim())) : f.t === 'multi' ? (d[f.k] || []).length : f.t === 'check' || f.t === 'sig' ? !!d[f.k] : String(d[f.k] ?? '').trim() !== ''; if (!ok) m.push(f.l); } }));
       if (m.length) { need(14); font(11, 'bold'); doc.text(T('Offene Pflichtpunkte für den Ersttermin'), M, y + 5); y += 8; const l = wrap(`Noch offen (${m.length}): ` + m.join(' · '), CW - 6, 8.5); need(l.length * 3.8 + 6); doc.setFillColor(255, 246, 217); doc.rect(M, y, CW, l.length * 3.8 + 4, 'F'); font(8.5, 'normal', RED); doc.text(l, M + 3, y + 4); y += l.length * 3.8 + 7; }
       else { font(9, 'bold', [31, 122, 77]); doc.text(T('Alle Pflichtangaben und Pflichtfotos des Ersttermins sind erfasst.'), M, y + 3); y += 8; }
     }
